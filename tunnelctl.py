@@ -113,7 +113,7 @@ def render(local_ip, remote_ip, remote_pub, endpoint, port=51820,
         "services:\n"
         f"  {name}:\n"
         f"    image: {IMAGE}\n"
-        f"    container_name: mrm-{name}\n"
+        f"    container_name: ems-tunnel-{name}\n"
         "    restart: unless-stopped\n"
         "    cap_add:\n      - NET_ADMIN\n"
         "    security_opt:\n      - no-new-privileges:true\n"
