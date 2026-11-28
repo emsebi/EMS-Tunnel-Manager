@@ -13,33 +13,33 @@ mock-up. It does not install BackPack, Hashem Panel or proprietary Pro modules.
 ## Provision node A
 ```sh
 sudo apt-get update && sudo apt-get install -y wireguard-tools
-mkdir -p ~/mrm-node-a
-python3 tunnelctl.py init --dir ~/mrm-node-a
+mkdir -p ~/ems-tunnel-node-a
+python3 tunnelctl.py init --dir ~/ems-tunnel-node-a
 ```
 
 ## Provision node B
 Run `init` on the **other** Linux server with a separate directory, for example
-`~/mrm-node-b`. Exchange **only** the printed PUBLIC KEY (never private.key).
+`~/ems-tunnel-node-b`. Exchange **only** the printed PUBLIC KEY (never private.key).
 
 ## Generate each node configuration
 Node A with peer B's PUBLIC KEY:
 ```sh
-python3 tunnelctl.py render --dir ~/mrm-node-a \
+python3 tunnelctl.py render --dir ~/ems-tunnel-node-a \
   --local-ip 10.222.0.1/30 --remote-ip 10.222.0.2 \
   --remote-key 'B_PUBLIC_KEY' --endpoint B_PUBLIC_IP \
   --allowed 10.222.0.2/32,192.168.20.0/24
-cd ~/mrm-node-a && docker compose up -d
+cd ~/ems-tunnel-node-a && docker compose up -d
 ```
 Node B with A's PUBLIC KEY:
 ```sh
-python3 tunnelctl.py render --dir ~/mrm-node-b \
+python3 tunnelctl.py render --dir ~/ems-tunnel-node-b \
   --local-ip 10.222.0.2/30 --remote-ip 10.222.0.1 \
   --remote-key 'A_PUBLIC_KEY' --endpoint A_PUBLIC_IP \
   --allowed 10.222.0.1/32,192.168.10.0/24
-cd ~/mrm-node-b && docker compose up -d
+cd ~/ems-tunnel-node-b && docker compose up -d
 ```
 
-Run `docker exec mrm-tunnel1 wg show` on both sides to inspect latest
+Run `docker exec ems-tunnel-tunnel1 wg show` on both sides to inspect latest
 handshake and transfer bytes. Confirm peer IP connectivity on the wg0
 interface from each Linux host. Private key and wg0.conf are mode 0600;
 protect the directory and never commit it to Git.
@@ -71,8 +71,8 @@ dedicated Linux gateway until RouterOS-container deployment is separately tested
 ## Status and reachability
 ```sh
 python3 tunnelctl.py probe example.com --port 51820
-docker exec mrm-tunnel1 wg show
-docker logs --tail 50 mrm-tunnel1
+docker exec ems-tunnel-tunnel1 wg show
+docker logs --tail 50 ems-tunnel-tunnel1
 ```
 `probe` only does DNS and TCP testing. It cannot establish whether UDP
 WireGuard can handshake or report tunnel throughput. The actual
