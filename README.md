@@ -38,7 +38,7 @@ python3 tunnelctl.py render --dir ~/ems-tunnel --local-ip 10.222.0.2/30 --remote
 cd ~/ems-tunnel && docker compose up -d
 ```
 
-Review `docker exec mrm-tunnel1 wg show`, forward rules and reciprocal routes before sending LAN traffic. The generated `wg0.conf` uses `Table = off`; it does **not** create routes for remote LANs automatically.
+Review `docker exec ems-tunnel-tunnel1 wg show`, forward rules and reciprocal routes before sending LAN traffic. The generated `wg0.conf` uses `Table = off`; it does **not** create routes for remote LANs automatically.
 
 See [deployment and routing guide](docs/TUNNEL_GATEWAY.md).
 
