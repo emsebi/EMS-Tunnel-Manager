@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+private.key
+public.key
+wg0.conf
+**/config/wg_confs/
+**/metadata.json
+**/compose.yaml
+*.key
