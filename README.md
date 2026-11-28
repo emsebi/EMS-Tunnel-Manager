@@ -50,3 +50,8 @@ See [deployment and routing guide](docs/TUNNEL_GATEWAY.md).
 4. Optional Backhaul / BackPack transports, then GRE/EoIP/VXLAN Layer 2 overlays as supported.
 
 **Avoid installing unreviewed tunnel scripts on production routers or live networks.** Prototype needs end-to-end Linux and RouterOS device testing before a stable release.
+
+## Support & Donate
+
+- Iranian rial: [Reymit](https://reymit.ir/EMSebi)
+- Contact: [@EMSebi on Telegram](https://t.me/EMSebi)
