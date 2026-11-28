@@ -1,0 +1,52 @@
+# EMS Tunnel Manager
+
+Independent network tunnel gateway for Linux / Docker, with optional MikroTik integration.
+
+**Status: early L3 WireGuard CLI foundation; not a complete web panel, not production-certified.**
+
+## Architecture
+
+- Standalone Docker WireGuard node on **each Linux endpoint**.
+- MikroTik can forward selected LAN traffic to the Linux gateway using routes that the network administrator explicitly configures.
+- Route Manager / Address List management is a separate project. No shared database or runtime requirements.
+- The gateway implementation never automatically changes RouterOS NAT, firewall, mangle, or routing.
+
+## Quick start
+
+Install Docker Engine + Compose, `python3`, and `wireguard-tools` (`wg`) on two Linux hosts.
+Open your chosen WireGuard **UDP** port between them.
+
+On each host, generate a separate node identity:
+
+```bash
+python3 tunnelctl.py init --dir ~/ems-tunnel
+```
+
+Exchange **only** each host's printed public key.
+
+On **host A**:
+
+```bash
+python3 tunnelctl.py render --dir ~/ems-tunnel --local-ip 10.222.0.1/30 --remote-ip 10.222.0.2 --remote-key B_PUBLIC_KEY --endpoint B_PUBLIC_IP --allowed 10.222.0.2/32,192.168.20.0/24
+cd ~/ems-tunnel && docker compose up -d
+```
+
+On **host B**:
+
+```bash
+python3 tunnelctl.py render --dir ~/ems-tunnel --local-ip 10.222.0.2/30 --remote-ip 10.222.0.1 --remote-key A_PUBLIC_KEY --endpoint A_PUBLIC_IP --allowed 10.222.0.1/32,192.168.10.0/24
+cd ~/ems-tunnel && docker compose up -d
+```
+
+Review `docker exec mrm-tunnel1 wg show`, forward rules and reciprocal routes before sending LAN traffic. The generated `wg0.conf` uses `Table = off`; it does **not** create routes for remote LANs automatically.
+
+See [deployment and routing guide](docs/TUNNEL_GATEWAY.md).
+
+## Roadmap
+
+1. Pairing wizard, authenticated remote agent, real UDP handshake health check and bandwidth benchmarking.
+2. Multi-tunnel policies, failover and performance diagnostics.
+3. RouterOS v7 native tunnel configuration generation, RouterOS container compatibility validation.
+4. Optional Backhaul / BackPack transports, then GRE/EoIP/VXLAN Layer 2 overlays as supported.
+
+**Avoid installing unreviewed tunnel scripts on production routers or live networks.** Prototype needs end-to-end Linux and RouterOS device testing before a stable release.
