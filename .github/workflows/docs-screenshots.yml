@@ -1,0 +1,47 @@
+name: Capture actual panel screenshots
+on:
+  push:
+    paths: ['.github/workflows/docs-screenshots.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t screenshot-app .
+      - run: docker run -d --name screenshot-app -p 127.0.0.1:18080:8080 -e EMS_ADMIN_PASSWORD=isolated-docs-test-123456 -e EMS_PUBLIC_URL=https://ems-tunnel.example.org screenshot-app
+      - run: curl --retry 20 --retry-all-errors --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:18080/ -o /dev/null
+      - run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+      - name: Capture actual browser UI from clean container
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import base64
+          from pathlib import Path
+          with sync_playwright() as p:
+              browser = p.chromium.launch(args=['--no-sandbox'])
+              page = browser.new_page(viewport={'width': 1150, 'height': 850}, device_scale_factor=1)
+              page.goto('http://127.0.0.1:18080/', wait_until='networkidle')
+              pass
+              page.screenshot(path='user.png')
+              admin = browser.new_context(http_credentials={'username':'admin','password':'isolated-docs-test-123456'}, viewport={'width':1150,'height':850})
+              page = admin.new_page()
+              page.goto('http://127.0.0.1:18080/admin', wait_until='networkidle')
+              page.screenshot(path='admin.png')
+              browser.close()
+          for name in ('user','admin'):
+              raw=base64.b64encode(Path(name+'.png').read_bytes()).decode()
+              for i in range(0,len(raw),3000):
+                  print('SCREEN_'+name.upper()+'_'+str(i//3000)+':'+raw[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-screenshots
+          path: |
+            user.png
+            admin.png

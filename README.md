@@ -1,4 +1,6 @@
-# EMS Tunnel Manager
+# EMSebi · EMS Tunnel Manager
+
+**English** | [فارسی — راهنمای نصب](README_FA.md)
 
 Independent network tunnel gateway for Linux / Docker, with optional MikroTik integration.
 
@@ -8,6 +10,16 @@ Independent network tunnel gateway for Linux / Docker, with optional MikroTik in
 
 See [installation, access and image export](docs/WEB_PANEL.md). Run `sh install.sh` on a Linux Docker host. The user page shows connection status; `/admin` configures a single peer and provides the access QR. The Docker workflow builds an importable image archive after HTTP smoke tests. Real peer and MikroTik compatibility tests remain required.
 
+## Quick start — web panel
+
+```bash
+git clone https://github.com/emsebi/EMS-Tunnel-Manager.git
+cd EMS-Tunnel-Manager
+sh install.sh
+```
+
+Default web port: 8096 (loopback only until configured). Use `/` for status and `/admin` for settings. Administrator username: `admin`; the generated password is stored privately in `.env`. Configure the LAN bind address and public URL, set up trusted HTTPS for PWA installation, and share the generated QR code.
+
 ## Architecture
 
 - Standalone Docker WireGuard node on **each Linux endpoint**.
@@ -15,7 +27,7 @@ See [installation, access and image export](docs/WEB_PANEL.md). Run `sh install.
 - Route Manager / Address List management is a separate project. No shared database or runtime requirements.
 - The gateway implementation never automatically changes RouterOS NAT, firewall, mangle, or routing.
 
-## Quick start
+## Quick start — CLI alternative
 
 Install Docker Engine + Compose, `python3`, and `wireguard-tools` (`wg`) on two Linux hosts.
 Open your chosen WireGuard **UDP** port between them.
