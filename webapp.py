@@ -12,6 +12,7 @@ import time
 from urllib.parse import urlsplit
 
 from flask import Flask, Response, abort, render_template_string, request, send_from_directory
+from werkzeug.security import generate_password_hash, check_password_hash
 from tunnelctl import generate_keys, render, valid_pubkey
 from diagnostics import handshake_status
 
@@ -19,7 +20,9 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8192
 DATA = Path(os.environ.get("EMS_DATA", "/data"))
 CONF = DATA / "wg0.conf"
-PASSWORD = os.environ.get("EMS_ADMIN_PASSWORD", "")
+DEFAULT_PASSWORD = "EMSebi-Setup-2026"
+PASSWORD = os.environ.get("EMS_ADMIN_PASSWORD") or DEFAULT_PASSWORD
+PASSWORD_FILE = DATA / "admin-password.hash"
 PUBLIC_URL = os.environ.get("EMS_PUBLIC_URL", "http://localhost:8096")
 CSRF = secrets.token_urlsafe(32)
 LOCK = threading.Lock()
@@ -50,7 +53,21 @@ def status():
 def admin_ok():
     auth = request.authorization
     return bool(auth and auth.type == "basic" and auth.username == "admin" and
-                hmac.compare_digest((auth.password or "").encode(), PASSWORD.encode()))
+                password_matches(auth.password or ""))
+
+def password_matches(password):
+    if PASSWORD_FILE.exists():
+        return check_password_hash(PASSWORD_FILE.read_text().strip(), password)
+    return hmac.compare_digest(password.encode(), PASSWORD.encode())
+
+def needs_password_change():
+    return password_matches(DEFAULT_PASSWORD)
+
+def save_admin_password(password):
+    tmp = DATA / "admin-password.new"
+    tmp.write_text(generate_password_hash(password))
+    tmp.chmod(0o600)
+    tmp.replace(PASSWORD_FILE)
 
 def challenge():
     return Response("Admin authentication required", 401,
@@ -86,7 +103,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
 <button name="action" value="stop">Stop tunnel</button></form>
 <p>Only peer /32 is enabled; LAN routes and firewall remain administrator-managed.</p>
-<h3>Share user panel</h3><p>{{ public_url }}</p><img width="180" height="180" src="/qr" alt="QR code">
+<p><a href="/admin/password">Change admin password</a></p><h3>Share user panel</h3><p>{{ public_url }}</p><img width="180" height="180" src="/qr" alt="QR code">
 </section>{% endif %}
 <footer><a href="/" data-fa="صفحه کاربر">User</a> · <a href="/admin">Admin</a> ·
 <a href="https://reymit.ir/EMSebi" data-fa="حمایت مالی">Donate</a> ·
@@ -113,23 +130,44 @@ def manifest():
 def worker():
     return send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript")
 
+@app.get("/admin/password")
+def change_password():
+    if not admin_ok():
+        return challenge()
+    return password_page()
+
 @app.get("/qr")
 def qr():
     if not admin_ok():
         return challenge()
+    if needs_password_change():
+        abort(403)
     result = subprocess.run(["qrencode", "-o", "-", "-s", "5", "--", PUBLIC_URL],
                             capture_output=True, check=True, timeout=5)
     return Response(result.stdout, mimetype="image/png")
+
+def password_page(message=""):
+    return render_template_string("""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/style.css"></head><body><main><section class="panel"><h1>Change admin password / تغییر رمز مدیر</h1><p>{{message}}</p><form method="post" action="/admin"><input type="hidden" name="csrf" value="{{csrf}}"><label>Current password<input type="password" name="current" required></label><label>New password<input type="password" name="new" minlength="12" required></label><label>Confirm password<input type="password" name="confirm" minlength="12" required></label><button name="action" value="password">Save / ذخیره</button></form></section></main></body></html>""",message=message,csrf=CSRF)
 
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
     if not admin_ok():
         return challenge()
     if request.method == "GET":
+        if needs_password_change():
+            return password_page()
         return page(True)
     if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
         abort(403)
     with LOCK:
+        if request.form.get("action") == "password":
+            new = request.form.get("new","")
+            if not password_matches(request.form.get("current","")) or len(new)<12 or len(new)>128 or new==DEFAULT_PASSWORD or new!=request.form.get("confirm"):
+                return password_page("Use a different password (12–128 characters), enter current password and confirm."), 400
+            save_admin_password(new)
+            return challenge()
+        if needs_password_change():
+            return password_page(), 403
         try:
             if request.form.get("action") == "stop":
                 if live():

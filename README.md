@@ -31,7 +31,7 @@ cd EMS-Tunnel-Manager
 sh install.sh
 ```
 
-Default web port: 8096 (loopback only until configured). Use `/` for status and `/admin` for settings. Administrator username: `admin`; the generated password is stored privately in `.env`. Configure the LAN bind address and public URL, set up trusted HTTPS for PWA installation, and share the generated QR code.
+Default web port: 8096 (loopback only until configured). Use `/` for status and `/admin` for settings. Administrator username: `admin`; fresh installs use temporary password `EMSebi-Setup-2026` and require a password change in the browser. Configure the LAN bind address and public URL, set up trusted HTTPS for PWA installation, and share the generated QR code.
 
 ## Architecture
 
