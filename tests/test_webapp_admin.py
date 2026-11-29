@@ -13,6 +13,7 @@ class AdminRecoveryTests(unittest.TestCase):
         self.old_password_file = webapp.PASSWORD_FILE
         webapp.DATA = Path(self.tmp.name)
         webapp.PASSWORD_FILE = webapp.DATA / "admin-password.hash"
+        (webapp.DATA / "public.key").write_text("TEST_PUBLIC_KEY")
 
     def tearDown(self):
         webapp.DATA = self.old_data
