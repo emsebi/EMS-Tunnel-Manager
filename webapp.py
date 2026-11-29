@@ -147,7 +147,7 @@ def admin():
                 raise ValueError("Peer must have a different public key")
             config = render(str(local), str(remote), key, request.form["endpoint"].strip(),
                             int(request.form["remote_port"]), private_key=(DATA / "private.key").read_text().strip())["wg_conf"]
-            config = config.replace("ListenPort = " + request.form["remote_port"], "ListenPort = 51820", 1)
+            config = config.replace("ListenPort = " + str(int(request.form["remote_port"])), "ListenPort = 51820", 1)
         except (ValueError, KeyError, OSError):
             return page(True, "Invalid peer configuration"), 400
         old = CONF.read_bytes() if CONF.exists() else None
