@@ -1,5 +1,10 @@
 """Single-peer WireGuard lab panel; isolated Docker network namespace."""
 import atexit
+import argparse
+import getpass
+import json
+import sys
+import urllib.request
 import base64
 import hmac
 import ipaddress
@@ -24,6 +29,8 @@ DEFAULT_PASSWORD = "EMSebi-Setup-2026"
 PASSWORD = os.environ.get("EMS_ADMIN_PASSWORD") or DEFAULT_PASSWORD
 PASSWORD_FILE = DATA / "admin-password.hash"
 PUBLIC_URL = os.environ.get("EMS_PUBLIC_URL", "http://localhost:8096")
+APP_VERSION = "0.2.0-lab"
+RELEASES_URL = "https://api.github.com/repos/emsebi/EMS-Tunnel-Manager/releases/latest"
 CSRF = secrets.token_urlsafe(32)
 LOCK = threading.Lock()
 
@@ -69,6 +76,25 @@ def save_admin_password(password):
     tmp.chmod(0o600)
     tmp.replace(PASSWORD_FILE)
 
+def check_release():
+    """Read-only release metadata; never execute downloaded code from the web UI."""
+    req = urllib.request.Request(RELEASES_URL, headers={"User-Agent": "EMS-Tunnel-Manager/" + APP_VERSION,
+                                                        "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=5) as response:
+        result = json.load(response)
+    return str(result.get("tag_name", "")), str(result.get("html_url", ""))
+
+def reset_password_cli():
+    """Rotate the persistent web admin password with no current-password requirement."""
+    os.umask(0o077)
+    DATA.mkdir(parents=True, exist_ok=True)
+    one = getpass.getpass("New EMS admin password (12-128 characters): ")
+    two = getpass.getpass("Repeat password: ")
+    if one != two or not (12 <= len(one) <= 128) or one == DEFAULT_PASSWORD:
+        raise SystemExit("Password mismatch or invalid new password")
+    save_admin_password(one)
+    print("Admin password reset. Sign in using the new password; old browser Basic credentials may need clearing.")
+
 def challenge():
     return Response("Admin authentication required", 401,
                     {"WWW-Authenticate": 'Basic realm="EMS Tunnel Admin"'})
@@ -103,7 +129,12 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
 <button name="action" value="stop">Stop tunnel</button></form>
 <p>Only peer /32 is enabled; LAN routes and firewall remain administrator-managed.</p>
-<p><a href="/admin/password">Change admin password</a></p><h3>Share user panel</h3><p>{{ public_url }}</p><img width="180" height="180" src="/qr" alt="QR code">
+<p><a href="/admin/password">Change admin password</a></p>
+<h3>Updates / آپدیت</h3><p>Installed version: {{ version }}</p>
+<form method="post" action="/admin/check-update"><input type="hidden" name="csrf" value="{{ csrf }}">
+<button type="submit">Check updates / بررسی آپدیت</button></form>
+<p>Image replacement on RouterOS requires a verified image + restart; do not overwrite the running container.</p>
+<h3>Share user panel</h3><p>{{ public_url }}</p><img width="180" height="180" src="/qr" alt="QR code">
 </section>{% endif %}
 <footer><a href="/" data-fa="صفحه کاربر">User</a> · <a href="/admin">Admin</a> ·
 <a href="https://reymit.ir/EMSebi" data-fa="حمایت مالی">Donate</a> ·
@@ -112,7 +143,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 def page(admin=False, message=""):
     return render_template_string(PAGE, state=status(), admin=admin, message=message,
         key=(DATA / "public.key").read_text().strip() if admin else "",
-        csrf=CSRF, public_url=PUBLIC_URL)
+        csrf=CSRF, public_url=PUBLIC_URL, version=APP_VERSION)
 
 @app.get("/")
 def home():
@@ -148,6 +179,25 @@ def qr():
 
 def password_page(message=""):
     return render_template_string("""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/style.css"></head><body><main><section class="panel"><h1>Change admin password / تغییر رمز مدیر</h1><p>{{message}}</p><form method="post" action="/admin"><input type="hidden" name="csrf" value="{{csrf}}"><label>Current password<input type="password" name="current" required></label><label>New password<input type="password" name="new" minlength="12" required></label><label>Confirm password<input type="password" name="confirm" minlength="12" required></label><button name="action" value="password">Save / ذخیره</button></form></section></main></body></html>""",message=message,csrf=CSRF)
+
+@app.post("/admin/check-update")
+def admin_check_update():
+    if not admin_ok():
+        return challenge()
+    if needs_password_change():
+        abort(403)
+    if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
+        abort(403)
+    try:
+        tag, url = check_release()
+        if not tag:
+            return page(True, "No published release is available.")
+        if not url.startswith("https://github.com/emsebi/EMS-Tunnel-Manager/releases/"):
+            return page(True, "Release metadata URL was rejected.")
+        return page(True, "Latest published release: " + tag +
+                    ". Review release: " + url + ". Installation is not automatic yet.")
+    except (OSError, ValueError, json.JSONDecodeError):
+        return page(True, "Update check could not reach GitHub. Current installation was unchanged.")
 
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
@@ -215,6 +265,15 @@ def admin():
         return page(True, "Configuration applied; check peer handshake")
 
 if __name__ == "__main__":
+    if len(sys.argv) == 2 and sys.argv[1] == "reset-password":
+        reset_password_cli()
+        raise SystemExit(0)
+    if len(sys.argv) == 2 and sys.argv[1] == "status":
+        print(json.dumps({"version": APP_VERSION, "password_file": PASSWORD_FILE.exists(),
+                          "tunnel_config": CONF.exists()}))
+        raise SystemExit(0)
+    if len(sys.argv) != 1:
+        raise SystemExit("Usage: python3 webapp.py [reset-password|status]")
     if len(PASSWORD) < 16:
         raise SystemExit("Set EMS_ADMIN_PASSWORD to at least 16 characters")
     parsed = urlsplit(PUBLIC_URL)
