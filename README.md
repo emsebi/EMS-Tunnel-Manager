@@ -2,7 +2,11 @@
 
 Independent network tunnel gateway for Linux / Docker, with optional MikroTik integration.
 
-**Status: early L3 WireGuard CLI foundation; not a complete web panel, not production-certified.**
+**Status: 0.2.0 lab candidate — single-peer WireGuard web panel and original CLI; not production-certified.**
+
+## Docker web panel
+
+See [installation, access and image export](docs/WEB_PANEL.md). Run `sh install.sh` on a Linux Docker host. The user page shows connection status; `/admin` configures a single peer and provides the access QR. The Docker workflow builds an importable image archive after HTTP smoke tests. Real peer and MikroTik compatibility tests remain required.
 
 ## Architecture
 

@@ -1,0 +1,26 @@
+name: Build Docker lab image
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ems-tunnel-manager:0.2.0-lab .
+      - name: HTTP smoke test (no real tunnel)
+        run: |
+          docker run -d --name ems-smoke -p 127.0.0.1:18096:8080 -e EMS_ADMIN_PASSWORD=ci-only-test-password-123 ems-tunnel-manager:0.2.0-lab
+          trap 'docker logs ems-smoke; docker rm -f ems-smoke' EXIT
+          curl --retry 15 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:18096/healthz
+          curl -fsS http://127.0.0.1:18096/ | grep 'Tunnel status'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18096/admin)" = 401
+          curl -fsS -u admin:ci-only-test-password-123 http://127.0.0.1:18096/admin | grep 'Local public key'
+      - run: docker save ems-tunnel-manager:0.2.0-lab | gzip > ems-tunnel-manager-0.2.0-lab-amd64.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ems-tunnel-manager-0.2.0-lab-amd64
+          path: ems-tunnel-manager-0.2.0-lab-amd64.tar.gz

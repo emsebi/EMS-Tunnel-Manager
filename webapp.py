@@ -1,0 +1,194 @@
+"""Single-peer WireGuard lab panel; isolated Docker network namespace."""
+import atexit
+import base64
+import hmac
+import ipaddress
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import threading
+import time
+from urllib.parse import urlsplit
+
+from flask import Flask, Response, abort, render_template_string, request, send_from_directory
+from tunnelctl import generate_keys, render, valid_pubkey
+from diagnostics import handshake_status
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 8192
+DATA = Path(os.environ.get("EMS_DATA", "/data"))
+CONF = DATA / "wg0.conf"
+PASSWORD = os.environ.get("EMS_ADMIN_PASSWORD", "")
+PUBLIC_URL = os.environ.get("EMS_PUBLIC_URL", "http://localhost:8096")
+CSRF = secrets.token_urlsafe(32)
+LOCK = threading.Lock()
+
+def run(*args, timeout=15):
+    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=timeout).stdout
+
+def up():
+    run("wg-quick", "up", str(CONF))
+
+def down():
+    run("wg-quick", "down", str(CONF))
+
+def live():
+    try:
+        run("wg", "show", "wg0", "public-key", timeout=4)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+def status():
+    try:
+        rows = handshake_status(run("wg", "show", "wg0", "latest-handshakes", timeout=4))
+        return "online" if any(row["recent"] for row in rows) else "waiting"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "offline"
+
+def admin_ok():
+    auth = request.authorization
+    return bool(auth and auth.type == "basic" and auth.username == "admin" and
+                hmac.compare_digest((auth.password or "").encode(), PASSWORD.encode()))
+
+def challenge():
+    return Response("Admin authentication required", 401,
+                    {"WWW-Authenticate": 'Basic realm="EMS Tunnel Admin"'})
+
+@app.after_request
+def headers(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>EMS Tunnel</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/style.css"></head><body><main>
+<header><strong>EMSebi · Tunnel</strong><button id="lang" type="button">FA / EN</button></header>
+<h1 data-fa="وضعیت اتصال">Tunnel status</h1>
+<section class="panel"><div class="status {{ state }}" id="state">{{ state }}</div>
+<p data-fa="وضعیت بر اساس آخرین ارتباط WireGuard است.">Status reflects recent WireGuard handshake.</p>
+<button type="button" onclick="location.reload()" data-fa="به‌روزرسانی">Refresh</button></section>
+{% if admin %}<section class="panel"><h2>Admin / مدیریت</h2>
+<p>Local public key (share only this key):</p><code>{{ key }}</code>
+{% if message %}<p>{{ message }}</p>{% endif %}
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+<label>Local tunnel address<input name="local_ip" placeholder="10.222.0.1/30" required></label>
+<label>Remote tunnel IP<input name="remote_ip" placeholder="10.222.0.2" required></label>
+<label>Peer public key<input name="remote_key" required></label>
+<label>Peer endpoint (IPv4 or DNS)<input name="endpoint" required></label>
+<label>Peer UDP port<input name="remote_port" type="number" min="1" max="65535" value="51820" required></label>
+<button type="submit" name="action" value="apply">Apply / replace tunnel</button></form>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+<button name="action" value="stop">Stop tunnel</button></form>
+<p>Only peer /32 is enabled; LAN routes and firewall remain administrator-managed.</p>
+<h3>Share user panel</h3><p>{{ public_url }}</p><img width="180" height="180" src="/qr" alt="QR code">
+</section>{% endif %}
+<footer><a href="/" data-fa="صفحه کاربر">User</a> · <a href="/admin">Admin</a> ·
+<a href="https://reymit.ir/EMSebi" data-fa="حمایت مالی">Donate</a> ·
+<a href="https://t.me/EMSebi">Telegram</a></footer></main><script src="/static/ui.js"></script></body></html>"""
+
+def page(admin=False, message=""):
+    return render_template_string(PAGE, state=status(), admin=admin, message=message,
+        key=(DATA / "public.key").read_text().strip() if admin else "",
+        csrf=CSRF, public_url=PUBLIC_URL)
+
+@app.get("/")
+def home():
+    return page()
+
+@app.get("/healthz")
+def health():
+    return {"ok": True}
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return send_from_directory(app.static_folder, "manifest.webmanifest")
+
+@app.get("/sw.js")
+def worker():
+    return send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript")
+
+@app.get("/qr")
+def qr():
+    if not admin_ok():
+        return challenge()
+    result = subprocess.run(["qrencode", "-o", "-", "-s", "5", "--", PUBLIC_URL],
+                            capture_output=True, check=True, timeout=5)
+    return Response(result.stdout, mimetype="image/png")
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    if not admin_ok():
+        return challenge()
+    if request.method == "GET":
+        return page(True)
+    if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
+        abort(403)
+    with LOCK:
+        try:
+            if request.form.get("action") == "stop":
+                if live():
+                    down()
+                CONF.unlink(missing_ok=True)
+                return page(True, "Tunnel stopped")
+            if request.form.get("action") != "apply":
+                abort(400)
+            local = ipaddress.IPv4Interface(request.form["local_ip"])
+            remote = ipaddress.IPv4Address(request.form["remote_ip"])
+            if local.ip in (local.network.network_address, local.network.broadcast_address) or remote in (local.network.network_address, local.network.broadcast_address):
+                raise ValueError("Use host addresses")
+            key = valid_pubkey(request.form["remote_key"].strip())
+            if key == (DATA / "public.key").read_text().strip():
+                raise ValueError("Peer must have a different public key")
+            config = render(str(local), str(remote), key, request.form["endpoint"].strip(),
+                            int(request.form["remote_port"]), private_key=(DATA / "private.key").read_text().strip())["wg_conf"]
+            config = config.replace("ListenPort = " + request.form["remote_port"], "ListenPort = 51820", 1)
+        except (ValueError, KeyError, OSError):
+            return page(True, "Invalid peer configuration"), 400
+        old = CONF.read_bytes() if CONF.exists() else None
+        try:
+            if live():
+                down()
+            tmp = DATA / "wg0.new"
+            tmp.write_text(config)
+            tmp.chmod(0o600)
+            tmp.replace(CONF)
+            up()
+        except (OSError, subprocess.SubprocessError):
+            if live():
+                try:
+                    down()
+                except (OSError, subprocess.SubprocessError):
+                    return page(True, "Tunnel error; inspect locally before retrying"), 500
+            CONF.unlink(missing_ok=True)
+            if old is not None:
+                CONF.write_bytes(old)
+                CONF.chmod(0o600)
+                try:
+                    up()
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            return page(True, "Apply failed; previous configuration restoration attempted"), 500
+        return page(True, "Configuration applied; check peer handshake")
+
+if __name__ == "__main__":
+    if len(PASSWORD) < 16:
+        raise SystemExit("Set EMS_ADMIN_PASSWORD to at least 16 characters")
+    parsed = urlsplit(PUBLIC_URL)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+        raise SystemExit("Invalid EMS_PUBLIC_URL")
+    os.umask(0o077)
+    DATA.mkdir(parents=True, exist_ok=True)
+    if not (DATA / "private.key").exists():
+        generate_keys(DATA)
+    if CONF.exists():
+        try:
+            up()
+        except (OSError, subprocess.SubprocessError):
+            print("Saved tunnel did not start; inspect configuration locally")
+    app.run(host="0.0.0.0", port=8080, threaded=True, debug=False)

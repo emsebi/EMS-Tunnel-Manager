@@ -1,0 +1,20 @@
+services:
+  ems-tunnel:
+    build: .
+    image: ems-tunnel-manager:0.2.0-lab
+    container_name: ems-tunnel-manager
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      EMS_ADMIN_PASSWORD: "${EMS_ADMIN_PASSWORD:?Set EMS_ADMIN_PASSWORD in .env}"
+      EMS_PUBLIC_URL: "${EMS_PUBLIC_URL:-http://ems-tunnel.lan:8096}"
+    ports:
+      - "${EMS_BIND_IP:-127.0.0.1}:${EMS_WEB_PORT:-8096}:8080/tcp"
+      - "${EMS_UDP_PORT:-51820}:51820/udp"
+    volumes:
+      - ems-tunnel-data:/data
+volumes:
+  ems-tunnel-data:
