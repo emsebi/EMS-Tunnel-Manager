@@ -2,6 +2,19 @@
 
 **English** | [فارسی — راهنمای نصب](README_FA.md)
 
+## Screenshots
+
+Actual browser captures from a clean, isolated running container; no real router or user records are included.
+
+**User panel**
+
+![User panel](docs/screenshots/user.png)
+
+**Administrator panel**
+
+![Admin panel](docs/screenshots/admin.png)
+
+
 Independent network tunnel gateway for Linux / Docker, with optional MikroTik integration.
 
 **Status: 0.2.0 lab candidate — single-peer WireGuard web panel and original CLI; not production-certified.**
