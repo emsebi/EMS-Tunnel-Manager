@@ -20,7 +20,7 @@ jobs:
           CODE="$(docker exec ems-smoke cat /data/setup-code)"
           # Webapp CSRF is process-local; read it from the setup form.
           # Extract it from the server-rendered bootstrap form instead.
-          CSRF="$(curl -fsS http://127.0.0.1:18096/admin | sed -n 's/.*name="csrf" value="\\([^"]*\\)".*/\\1/p')"
+          CSRF="$(curl -fsS http://127.0.0.1:18096/admin | python3 -c 'import re,sys; print(re.search(r\x27name="csrf" value="([^"]+)"\x27, sys.stdin.read()).group(1))')"
           test -n "$CSRF"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18096/admin/setup --data-urlencode "csrf=$CSRF" --data-urlencode "code=$CODE" --data-urlencode "new=ci-only-password-test-123" --data-urlencode "confirm=ci-only-password-test-123")" = 303
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18096/admin)" = 401
