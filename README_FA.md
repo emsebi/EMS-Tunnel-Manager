@@ -49,3 +49,8 @@ sh install.sh
 
 - [حمایت ریالی](https://reymit.ir/EMSebi)
 - [تلگرام @EMSebi](https://t.me/EMSebi)
+
+
+## First login / نخستین ورود
+
+New installs: open `http://VM_LAN_IP:8096/admin`; enter the one-time code printed by `docker exec ems-tunnel-manager cat /data/setup-code`, then choose an admin password. Existing installations: use `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password` if the password is unknown. On Linux Docker hosts, `sh update.sh` upgrades without removing the persistent volume. **Web update button checks only; it does not install updates.** See [Access and recovery](docs/ACCESS_RECOVERY.md).
