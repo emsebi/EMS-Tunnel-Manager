@@ -14,6 +14,7 @@ import secrets
 import subprocess
 import threading
 import time
+import policyctl
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$")
 HOST = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9.-]{0,251}$")
@@ -90,7 +91,7 @@ def init_pair(data, *, name, host, port, local, remote):
         local_listen = PORT_START + slot
         local_private, local_public = keypair()
         remote_private, remote_public = keypair()
-        # Destination-side server peer config allows tunnel address range only.
+        # Each router-selected path is represented by a virtual SNAT source.\n        source_id = str(policyctl.identity(slot))\n        # Full tunnel IP breakout: RouterOS routes to the shared container gateway.
         local_text = (
             "[Interface]\n"
             f"Address = {a}\nListenPort = {local_listen}\n"
@@ -114,7 +115,7 @@ def init_pair(data, *, name, host, port, local, remote):
         path = root(data)
         meta = {"name": name, "interface": iface, "local": str(a),
                 "remote": str(b), "endpoint": host, "remote_port": port,
-                "listen_port": local_listen, "created": int(time.time()),
+                "listen_port": local_listen, "created": int(time.time()),\n                "source_identity": source_id, "egress_mode": "full-ip",
                 "remote_ready": False}
         outputs = {path / f"{iface}.conf": local_text,
                    path / f"{iface}.remote.conf": remote_text,
@@ -194,14 +195,21 @@ def start(data, iface):
     conf = local_conf(data, iface)
     if is_up(iface):
         return "Already running"
+    policyctl.ensure_fail_closed(iface)
     invoke("wg-quick", "up", str(conf), timeout=20)
-    return "Started; waiting for WireGuard handshake"
+    try:
+        policyctl.activate(iface)
+    except (OSError, subprocess.SubprocessError):
+        invoke("wg-quick", "down", str(conf), timeout=20)
+        raise
+    return "Started; source-identity routing enabled, waiting for handshake"
 
 
 def stop(data, iface):
     conf = local_conf(data, iface)
+    policyctl.deactivate(iface)
     if not is_up(iface):
-        return "Already stopped"
+        return "Already stopped; source traffic blocked"
     invoke("wg-quick", "down", str(conf), timeout=20)
     return "Stopped"
 
