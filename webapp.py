@@ -16,7 +16,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-from flask import Flask, Response, abort, render_template_string, request, send_from_directory
+from flask import Flask, Response, abort, render_template_string, request, send_from_directory, redirect
 from werkzeug.security import generate_password_hash, check_password_hash
 from tunnelctl import generate_keys, render, valid_pubkey
 from diagnostics import handshake_status
@@ -257,6 +257,14 @@ def admin_check_update():
     except (OSError, ValueError, json.JSONDecodeError):
         return page(True, "Update check could not reach GitHub. Current installation was unchanged.")
 
+@app.get("/admin/legacy")
+def legacy_admin():
+    if needs_password_change():
+        return setup_page()
+    if not admin_ok():
+        return challenge()
+    return page(True)
+
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
     if needs_password_change():
@@ -266,7 +274,7 @@ def admin():
     if not admin_ok():
         return challenge()
     if request.method == "GET":
-        return page(True)
+        return redirect("/admin/tunnels", code=302)
     if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
         abort(403)
     with LOCK:
