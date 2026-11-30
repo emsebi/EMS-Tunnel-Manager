@@ -65,7 +65,7 @@ def fields(data, payload):
     client = ipaddress.IPv4Interface(payload.get("client_address",""))
     if server.network.prefixlen > 30 or client.ip not in server.network:
         raise ValueError("Server and client must be in same /30 or larger subnet.")
-    if server.ip == client.ip or client.ip in (server.network.network_address,server.network.broadcast_address):
+    if server.ip in (server.network.network_address,server.network.broadcast_address) or server.ip == client.ip or client.ip in (server.network.network_address,server.network.broadcast_address):
         raise ValueError("Server and client tunnel IP must differ and be usable.")
     raw_out = str(payload.get("outbound_profile_id","")).strip()
     out = None if not raw_out else int(raw_out)
