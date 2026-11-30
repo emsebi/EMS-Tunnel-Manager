@@ -108,7 +108,7 @@ def register(app, main):
     def form_values():
         fields = ("name", "marker_type", "marker_value", "profile_id", "note")
         vals = {key: request.form.get(key, "").strip() for key in fields}
-        vals["enabled"] = "1" if request.form.get("enabled") == "1" else "0"
+        vals["enabled"] = request.form.get("enabled") == "1"
         return vals
 
     def show(notice="", editing=None, values=None, status=200):
