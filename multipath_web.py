@@ -34,7 +34,7 @@ Other transports (VLESS/VMess/BackPack) and RouterOS policy forwarding are not i
 {% for t in items %}
 <tr><td><strong>{{t.name}}</strong></td>
 <td>{{t.interface}} · {{t.endpoint}}:{{t.remote_port}}<br>
-<small>Local UDP {{t.listen_port}} · Peer {{t.remote}}</small></td>
+<small>Local UDP {{t.listen_port}} · Peer {{t.remote}} · Route ID {{t.source_identity or "legacy"}}</small></td>
 <td><span class="status {{t.stats.state}}">{{t.stats.state}}</span>
 {% if t.stats.handshake_age != None %}<br><small>Handshake {{t.stats.handshake_age}} s ago</small>{% endif %}</td>
 <td>{{t.stats.rx_bytes}} RX / {{t.stats.tx_bytes}} TX</td>
@@ -67,6 +67,7 @@ and start both ends. UDP port must be reachable.</p>
 <button type=submit>Create tunnel pair</button></form>
 </section>
 <section><h2>Route / Gateway model</h2>
+<p><a href="/admin/tunnels/routeros.rsc">Download RouterOS policy template for all tunnels</a></p>
 <p><strong>MikroTik remains the only source of user and route decisions.</strong>
 No users, address-lists or profile mappings are created here.</p>
 <p>On Linux Docker, each WireGuard interface is a separate engine within the same container.
@@ -127,6 +128,16 @@ def register(app, main):
             return redirect("/admin/tunnels/" + t["interface"] + "/remote", code=303)
         except (ValueError, KeyError, OSError, subprocess.SubprocessError) as err:
             return view("Unable to create tunnel: " + str(err)), 400
+
+    @app.get("/admin/tunnels/routeros.rsc")
+    def routeros_template_download():
+        denied = guard()
+        if denied is not None:
+            return denied
+        payload = multipath.policyctl.routeros_template(multipath.profiles(main.DATA))
+        return Response(payload, mimetype="text/plain",
+                        headers={"Content-Disposition":'attachment; filename="ems-routeros-policy.rsc"',
+                                 "Cache-Control":"no-store"})
 
     @app.get("/admin/tunnels/<iface>/remote")
     def remote_config(iface):
