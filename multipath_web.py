@@ -48,6 +48,7 @@ Other transports (VLESS/VMess/BackPack) and RouterOS policy forwarding are not i
 <button name=action value=bandwidth>Bandwidth</button>
 </form>
 <a href="/admin/tunnels/{{t.interface}}/remote">Destination config</a>
+<a href="/admin/tunnels/{{t.interface}}/setup-script">Server setup script</a>
 </td></tr>
 {% endfor %}</table>
 {% if not items %}<p>No tunnels created yet.</p>{% endif %}
@@ -139,6 +140,20 @@ def register(app, main):
             abort(404)
         return Response(config, mimetype="text/plain",
                         headers={"Content-Disposition":f'attachment; filename="{entry["name"]}-destination.conf"',
+                                 "Cache-Control":"no-store"})
+
+    @app.get("/admin/tunnels/<iface>/setup-script")
+    def destination_setup_script(iface):
+        denied = guard()
+        if denied is not None:
+            return denied
+        try:
+            content = multipath.destination_script(main.DATA, iface)
+            entry = multipath.item(main.DATA, iface)
+        except (ValueError, OSError):
+            abort(404)
+        return Response(content, mimetype="text/x-shellscript",
+                        headers={"Content-Disposition":f'attachment; filename="{entry["name"]}-server-setup.sh"',
                                  "Cache-Control":"no-store"})
 
     @app.post("/admin/tunnels/action")
