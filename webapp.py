@@ -22,6 +22,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from tunnelctl import generate_keys, render, valid_pubkey
 from diagnostics import handshake_status
 import multipath_web
+import proxy_web
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8192
@@ -299,7 +300,7 @@ def admin():
     if not admin_ok():
         return challenge()
     if request.method == "GET":
-        return redirect("/admin/tunnels", code=302)
+        return redirect("/admin/profiles", code=302)
     if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
         abort(403)
     with LOCK:
@@ -361,6 +362,7 @@ def admin():
         return page(True, "Configuration applied; check peer handshake")
 
 multipath_web.register(app, sys.modules[__name__])
+proxy_web.register(app, sys.modules[__name__])
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "reset-password":
