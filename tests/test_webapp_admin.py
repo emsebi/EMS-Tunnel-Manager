@@ -24,15 +24,17 @@ class AdminRecoveryTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_terminal_reset_persists_new_password(self):
-        with patch("getpass.getpass", side_effect=["long-new-password-123", "long-new-password-123"]):
+        with patch("builtins.input", return_value="operator"), patch("getpass.getpass", side_effect=["long-new-password-123", "long-new-password-123"]):
             webapp.reset_password_cli()
+        self.assertEqual(webapp.admin_username(), "operator")
         self.assertTrue(webapp.password_matches("long-new-password-123"))
         self.assertFalse(webapp.password_matches("EMSebi-Setup-2026"))
         # After second reset old credentials no longer work
-        with patch("getpass.getpass", side_effect=["changed-admin-password-456", "changed-admin-password-456"]):
+        with patch("builtins.input", return_value=""), patch("getpass.getpass", side_effect=["changed-admin-password-456", "changed-admin-password-456"]):
             webapp.reset_password_cli()
         self.assertFalse(webapp.password_matches("long-new-password-123"))
         self.assertTrue(webapp.password_matches("changed-admin-password-456"))
+        self.assertEqual(webapp.admin_username(), "operator")
 
     def test_first_run_setup_code_and_login(self):
         webapp.bootstrap_setup_code()
@@ -54,6 +56,19 @@ class AdminRecoveryTests(unittest.TestCase):
         self.assertTrue(webapp.password_matches("my-secure-password-123"))
         webapp.bootstrap_setup_code()
         self.assertFalse(webapp.BOOTSTRAP_FILE.exists())
+
+    def test_legacy_admin_hash_keeps_default_username(self):
+        from werkzeug.security import generate_password_hash
+        webapp.PASSWORD_FILE.write_text(generate_password_hash("legacy-test-password"))
+        self.assertEqual(webapp.admin_username(), "admin")
+        self.assertTrue(webapp.password_matches("legacy-test-password"))
+
+    def test_custom_admin_username_auth(self):
+        webapp.save_admin_password("custom-test-password", "operator")
+        with webapp.app.test_request_context(headers={"Authorization": "Basic b3BlcmF0b3I6Y3VzdG9tLXRlc3QtcGFzc3dvcmQ="}):
+            self.assertTrue(webapp.admin_ok())
+        with webapp.app.test_request_context(headers={"Authorization": "Basic YWRtaW46Y3VzdG9tLXRlc3QtcGFzc3dvcmQ="}):
+            self.assertFalse(webapp.admin_ok())
 
     def test_update_check_requires_auth(self):
         client = webapp.app.test_client()
