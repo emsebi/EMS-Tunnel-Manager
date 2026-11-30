@@ -51,7 +51,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <nav class="nav"><a class="active" href="/admin/profiles">پروفایل‌ها</a>
 <a href="/admin/profiles#add">ایجاد پروفایل</a><a href="/admin/inputs">ورودی‌ها و مسیرها</a>
 <a href="/admin/profiles#diagnostics">تست لینک</a>
-<a href="/admin/tunnels">WireGuard (آزمایشی)</a><a href="/admin/legacy">تنظیمات قدیمی</a></nav>
+<a href="/admin/wg-inbounds">ورودی WireGuard از MikroTik</a></nav>
 <h1>مدیریت تانل‌ها و خروجی‌ها</h1>
 <p class="muted">تمام تصمیم‌های کاربر و Address List در MikroTik می‌ماند؛ اینجا فقط پروفایل موتورهای تانل را ثبت می‌کنیم.</p>
 <div class="grid">
