@@ -211,7 +211,7 @@ def test(data, iface, *, bandwidth=False):
     try:
         output = invoke("ping", "-I", iface, "-c", "3", "-W", "2", ip, timeout=12)
         match = re.search(r"rtt min/avg/max/mdev = ([\d.]+)/([\d.]+)/", output)
-        result["ping"] = float(match.group(1).split("/")[1]) if match else None
+        result["ping"] = float(match.group(2)) if match else None
         result["ping_raw"] = output[-800:]
     except (OSError, subprocess.SubprocessError):
         result["notes"].append("Ping failed: check server-side WireGuard/ICMP firewall.")
