@@ -23,6 +23,7 @@ from tunnelctl import generate_keys, render, valid_pubkey
 from diagnostics import handshake_status
 import multipath_web
 import proxy_web
+import ingress_web
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8192
@@ -363,6 +364,7 @@ def admin():
 
 multipath_web.register(app, sys.modules[__name__])
 proxy_web.register(app, sys.modules[__name__])
+ingress_web.register(app, sys.modules[__name__])
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "reset-password":
