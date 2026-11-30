@@ -31,7 +31,7 @@ cd EMS-Tunnel-Manager
 sh install.sh
 ```
 
-Default web port: 8096 (loopback only until configured). Use `/` for status and `/admin` for settings. Administrator username: `admin`; fresh installs use temporary password `EMSebi-Setup-2026` and require a password change in the browser. Configure the LAN bind address and public URL, set up trusted HTTPS for PWA installation, and share the generated QR code.
+Default web port: 8096 (loopback only until configured). Use `/` for status and `/admin` for settings. Administrator username: `admin`. New installs have no preset password: `/admin` shows a first-run setup form. Get the one-time setup code via `docker exec ems-tunnel-manager cat /data/setup-code`, then set your own password. Reset later with `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password`. Configure the LAN bind address and public URL, set up trusted HTTPS for PWA installation, and share the generated QR code.
 
 ## Architecture
 
@@ -84,3 +84,8 @@ See [deployment and routing guide](docs/TUNNEL_GATEWAY.md).
 
 - Iranian rial: [Reymit](https://reymit.ir/EMSebi)
 - Contact: [@EMSebi on Telegram](https://t.me/EMSebi)
+
+
+## First login / نخستین ورود
+
+New installs: open `http://VM_LAN_IP:8096/admin`; enter the one-time code printed by `docker exec ems-tunnel-manager cat /data/setup-code`, then choose an admin password. Existing installations: use `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password` if the password is unknown. On Linux Docker hosts, `sh update.sh` upgrades without removing the persistent volume. **Web update button checks only; it does not install updates.** See [Access and recovery](docs/ACCESS_RECOVERY.md).
