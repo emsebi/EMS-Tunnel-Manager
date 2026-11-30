@@ -1,3 +1,5 @@
+> **اصلاح معماری اصلی (۲۰۲۶/۱۲/۰۱):** پروژه جایگزین سبک x-ui است. **WireGuard فقط ورودی از MikroTik به کانتینر** است؛ هر ورودی WireGuard از بخش Routing به یکی از خروجی‌های VLESS، VMess، Reality و سایر پروکسی‌ها متصل می‌شود. در نسخه UI جدید، صفحه `/admin/wg-inbounds` برای ایجاد ورودی و دانلود اسکریپت MikroTik وجود دارد. کد قدیمی WireGuard به‌عنوان خروجی صرفاً آزمایشگاه Legacy است و هدف اصلی نیست. [سناریوی مرجع تأییدشده توسط کاربر](docs/TESTED_XUI_BASELINE.md).
+
 # EMSebi · مدیریت تانل
 
 [English](README.md) | **فارسی**
@@ -87,3 +89,8 @@ For a manual Docker installation, open `/admin` and use the one-time setup code.
 **این گزینه‌ها تا تأیید UI صرفاً رکوردهای طراحی هستند، نه پالیسی فعال شبکه.** نام Address List یا Routing Mark داخل روتر به‌طور خودکار با Packet به Docker منتقل نمی‌شود؛ سناریوی حمل نشانه در تست فنی آینده انتخاب خواهد شد.
 
 مراحل بعدی شامل TCP Mux، Split Tunnel، سرویس‌های دائم و reconnect، و پشتیبانی عملی هسته‌های Xray/sing-box/Backhaul است. مستند مرجع: [Roadmap Persistent Tunnels](docs/ROADMAP_PERSISTENT_TUNNELS.md).
+
+
+## ورودی واقعی از MikroTik، خروجی پروکسی
+
+پس از ساخت دو پروفایل خروجی در `/admin/profiles`، در بخش `/admin/wg-inbounds` دو ورودی WireGuard ایجاد و هرکدام را به یک خروجی انتخاب‌شده متصل کنید. برای هر ورودی فایل `.rsc` مخصوص RouterOS 7 قابل دانلود است. این فایل **شامل کلید خصوصی** است و باید محرمانه بماند. **تا زمان اتصال هسته در مرحله بعد، ذخیره کانفیگ به‌معنی اجرای WireGuard، فعال‌شدن Routing یا برقرارشدن ارتباط نیست.**
