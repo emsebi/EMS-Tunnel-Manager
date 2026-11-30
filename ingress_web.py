@@ -18,7 +18,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="sub">مرحله طراحی و ثبت اطلاعات · هنوز اعمال Routing انجام نمی‌شود</div></header>
 <nav class="nav"><a href="/admin/profiles">پروفایل‌های خروجی</a>
 <a class="active" href="/admin/inputs">ورودی‌ها و مسیرها</a>
-<a href="/admin/inputs#add">ایجاد ورودی</a><a href="/admin/tunnels">WireGuard (آزمایشی)</a></nav>
+<a href="/admin/inputs#add">ایجاد ورودی</a><a href="/admin/wg-inbounds">WireGuard ورودی</a></nav>
 <h1>انتخاب خروجی برای هر ورودی</h1>
 <p class="muted">هر ورودی یک نشانه مشخص دارد. چند ورودی می‌توانند یک پروفایل خروجی مثل Tunnel 1 یا Germany را انتخاب کنند.</p>
 <div class="grid">
