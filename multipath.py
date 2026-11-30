@@ -1,0 +1,226 @@
+"""Multiple named WireGuard links in one container; no client policy stored here.
+
+This module provisions a *pair* of WireGuard endpoints with distinct keypairs
+and keeps configuration on the existing persistent /data volume. No route is
+added to MikroTik, no generic user-to-tunnel assignment, and no WAN fallback.
+"""
+import base64
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import threading
+import time
+
+NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,30}$")
+HOST = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9.-]{0,251}$")
+PORT_START = 51820
+LIMIT = 20
+LOCK = threading.RLock()
+
+
+def invoke(*argv, timeout=12, input=None):
+    return subprocess.run(argv, input=input, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, text=True, timeout=timeout,
+                          check=True).stdout.strip()
+
+
+def root(data):
+    path = Path(data) / "tunnels"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def profiles(data):
+    result = []
+    for path in sorted(root(data).glob("wg*.json")):
+        try:
+            item = json.loads(path.read_text())
+            if item.get("interface", "") == path.stem:
+                result.append(item)
+        except (ValueError, OSError):
+            continue
+    return result
+
+
+def validate(name, host, port, local, remote):
+    if not NAME.fullmatch(name):
+        raise ValueError("Name: letters, digits, _ and - only")
+    if not HOST.fullmatch(host) or ".." in host or host.endswith("."):
+        raise ValueError("Invalid destination address")
+    port = int(port)
+    if port < 1 or port > 65535:
+        raise ValueError("Invalid destination UDP port")
+    a = ipaddress.IPv4Interface(local)
+    b = ipaddress.IPv4Address(remote)
+    if a.network.prefixlen > 30 or b not in a.network or b == a.ip or b in (a.network.network_address,a.network.broadcast_address):
+        raise ValueError("Use two distinct host addresses in the same /30 or larger subnet")
+    return port, a, b
+
+
+def keypair():
+    private = invoke("wg", "genkey")
+    if len(base64.b64decode(private, validate=True)) != 32:
+        raise ValueError("WireGuard key generation failed")
+    public = invoke("wg", "pubkey", input=private + "\n")
+    return private, public
+
+
+def init_pair(data, *, name, host, port, local, remote):
+    """Create both endpoint configs, then wait for operator to deploy remote side.
+
+    One-time export of remote conf is sensitive! Protected by admin auth and LAN HTTPS.
+    """
+    port, a, b = validate(name, host, port, local, remote)
+    with LOCK:
+        existing = profiles(data)
+        if any(x["name"] == name for x in existing):
+            raise ValueError("Tunnel name already exists")
+        if len(existing) >= LIMIT:
+            raise ValueError("Maximum number of WireGuard profiles reached")
+        ips = {ipaddress.ip_interface(x["local"]).network for x in existing}
+        if a.network in ips:
+            raise ValueError("Tunnel subnet already in use")
+        slot = next((i for i in range(1, LIMIT + 1)
+                     if all(x["interface"] != f"wg{i}" for x in existing)), None)
+        iface = f"wg{slot}"
+        local_listen = PORT_START + slot
+        local_private, local_public = keypair()
+        remote_private, remote_public = keypair()
+        # Destination-side server peer config allows tunnel address range only.
+        local_text = (
+            "[Interface]\n"
+            f"Address = {a}\nListenPort = {local_listen}\n"
+            f"PrivateKey = {local_private}\nTable = off\n\n"
+            "[Peer]\n"
+            f"PublicKey = {remote_public}\n"
+            f"AllowedIPs = {b}/32\n"
+            f"Endpoint = {host}:{port}\n"
+            "PersistentKeepalive = 25\n"
+        )
+        remote_text = (
+            "[Interface]\n"
+            f"Address = {b}/{a.network.prefixlen}\n"
+            f"ListenPort = {port}\n"
+            f"PrivateKey = {remote_private}\nTable = off\n\n"
+            "[Peer]\n"
+            f"PublicKey = {local_public}\n"
+            f"AllowedIPs = {a.ip}/32\n"
+            "PersistentKeepalive = 25\n"
+        )
+        path = root(data)
+        meta = {"name": name, "interface": iface, "local": str(a),
+                "remote": str(b), "endpoint": host, "remote_port": port,
+                "listen_port": local_listen, "created": int(time.time()),
+                "remote_ready": False}
+        outputs = {path / f"{iface}.conf": local_text,
+                   path / f"{iface}.remote.conf": remote_text,
+                   path / f"{iface}.json": json.dumps(meta, indent=2)}
+        created = []
+        try:
+            for dest, text in outputs.items():
+                fd = os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                created.append(dest)
+                with os.fdopen(fd, "w") as f:
+                    f.write(text)
+        except BaseException:
+            for dest in created:
+                dest.unlink(missing_ok=True)
+            raise
+        return meta
+
+
+def item(data, iface):
+    if not re.fullmatch(r"wg(?:[1-9]|1[0-9]|20)", iface):
+        raise ValueError("Invalid interface")
+    entry = root(data) / (iface + ".json")
+    if not entry.is_file():
+        raise ValueError("Tunnel not found")
+    return json.loads(entry.read_text())
+
+
+def export_remote(data, iface):
+    item(data, iface)
+    return (root(data) / (iface + ".remote.conf")).read_text()
+
+
+def local_conf(data, iface):
+    item(data, iface)
+    return root(data) / (iface + ".conf")
+
+
+def is_up(iface):
+    try:
+        invoke("wg", "show", iface, "public-key", timeout=4)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def start(data, iface):
+    conf = local_conf(data, iface)
+    if is_up(iface):
+        return "Already running"
+    invoke("wg-quick", "up", str(conf), timeout=20)
+    return "Started; waiting for WireGuard handshake"
+
+
+def stop(data, iface):
+    conf = local_conf(data, iface)
+    if not is_up(iface):
+        return "Already stopped"
+    invoke("wg-quick", "down", str(conf), timeout=20)
+    return "Stopped"
+
+
+def telemetry(data, iface):
+    entry = item(data, iface)
+    result = {"interface": iface, "state": "stopped", "handshake_age": None,
+              "rx_bytes": 0, "tx_bytes": 0, "peer_ip": entry["remote"]}
+    if not is_up(iface):
+        return result
+    result["state"] = "waiting"
+    try:
+        raw = invoke("wg", "show", iface, "dump", timeout=4).splitlines()
+        if len(raw) > 1:
+            cols = raw[1].split("\t")
+            if len(cols) >= 8:
+                stamp = int(cols[4])
+                if stamp:
+                    result["handshake_age"] = max(0, int(time.time()) - stamp)
+                result["rx_bytes"] = int(cols[5])
+                result["tx_bytes"] = int(cols[6])
+                if result["handshake_age"] is not None and result["handshake_age"] <= 180:
+                    result["state"] = "connected"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        result["state"] = "unknown"
+    return result
+
+
+def test(data, iface, *, bandwidth=False):
+    """Explicitly probe remote peer. Throughput needs iperf3 -s on peer."""
+    entry = item(data, iface)
+    if not is_up(iface):
+        return {"error": "Tunnel interface is not active"}
+    ip = entry["remote"]
+    result = {"interface": iface, "peer_ip": ip, "ping": None,
+              "bandwidth_mbps": None, "notes": []}
+    try:
+        output = invoke("ping", "-I", iface, "-c", "3", "-W", "2", ip, timeout=12)
+        match = re.search(r"rtt min/avg/max/mdev = ([\d.]+)/([\d.]+)/", output)
+        result["ping"] = float(match.group(1).split("/")[1]) if match else None
+        result["ping_raw"] = output[-800:]
+    except (OSError, subprocess.SubprocessError):
+        result["notes"].append("Ping failed: check server-side WireGuard/ICMP firewall.")
+    if bandwidth:
+        try:
+            output = invoke("iperf3", "-c", ip, "-t", "4", "-J", timeout=15)
+            obj = json.loads(output)
+            result["bandwidth_mbps"] = round(
+                obj["end"]["sum_received"]["bits_per_second"] / 1e6, 2)
+        except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+            result["notes"].append("Bandwidth requires iperf3 server on remote tunnel IP: iperf3 -s.")
+    return result
