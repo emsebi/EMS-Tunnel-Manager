@@ -21,17 +21,17 @@ Independent network tunnel gateway for Linux / Docker, with optional MikroTik in
 
 ## Docker web panel
 
-See [installation, access and image export](docs/WEB_PANEL.md). Run `sh install.sh` on a Linux Docker host. The user page shows connection status; `/admin` configures a single peer and provides the access QR. The Docker workflow builds an importable image archive after HTTP smoke tests. Real peer and MikroTik compatibility tests remain required.
+See [installation, access and image export](docs/WEB_PANEL.md). Run `bash install.sh` on a Linux Docker host. The user page shows connection status; `/admin` configures a single peer and provides the access QR. The Docker workflow builds an importable image archive after HTTP smoke tests. Real peer and MikroTik compatibility tests remain required.
 
 ## Quick start — web panel
 
 ```bash
 git clone https://github.com/emsebi/EMS-Tunnel-Manager.git
 cd EMS-Tunnel-Manager
-sh install.sh
+bash install.sh
 ```
 
-Default web port: 8096 (loopback only until configured). Use `/` for status and `/admin` for settings. Administrator username: `admin`. New installs have no preset password: `/admin` shows a first-run setup form. Get the one-time setup code via `docker exec ems-tunnel-manager cat /data/setup-code`, then set your own password. Reset later with `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password`. Configure the LAN bind address and public URL, set up trusted HTTPS for PWA installation, and share the generated QR code.
+Default web port: 8096. The interactive Bash installer asks for a free port, public URL and administrator username/password on a new installation. Run `bash install.sh port` to change the published web port without deleting persistent data. Change administrator credentials in the password settings page or use `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password`. Manual Docker installs retain one-time setup-code authentication. Restrict panel access and use trusted HTTPS.
 
 ## Architecture
 
@@ -88,4 +88,4 @@ See [deployment and routing guide](docs/TUNNEL_GATEWAY.md).
 
 ## First login / نخستین ورود
 
-New installs: open `http://VM_LAN_IP:8096/admin`; enter the one-time code printed by `docker exec ems-tunnel-manager cat /data/setup-code`, then choose an admin password. Existing installations: use `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password` if the password is unknown. On Linux Docker hosts, `sh update.sh` upgrades without removing the persistent volume. **Web update button checks only; it does not install updates.** See [Access and recovery](docs/ACCESS_RECOVERY.md).
+For a manual Docker installation, open `/admin` and use the one-time setup code. With the interactive installer, log in using the administrator credentials entered during setup. Update from the original directory using `bash install.sh update`; the web update button checks only.
