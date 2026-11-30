@@ -76,6 +76,7 @@ placeholder="aa:bb:cc:dd:ee:ff" value="{{form.gateway_mac}}"></label>
 <label>کانفیگ سرور خارج یا توضیحات فنی (اختیاری)
 <textarea name="server_reference" placeholder="کانفیگ دریافتی از سرور خارج؛ فقط ذخیره می‌شود">{{form.server_reference}}</textarea></label>
 <div class="actions"><button type="submit">ذخیره پروفایل و ایجاد خروجی SOCKS</button>
+<button type="submit" class="secondary" formaction="/admin/paqet/detect" formmethod="post">تشخیص خودکار کارت شبکه / IP / MAC</button>
 {% if editing %}<a class="button secondary" href="/admin/paqet">انصراف</a>{% endif %}
 </div></form>
 </section>
@@ -161,6 +162,23 @@ def register(app, main):
         except (ValueError,TypeError,LookupError,sqlite3.IntegrityError) as err:
             values["kcp_key"]=""
             return show("ثبت ناموفق: "+str(err),form_values_=values,status=400)
+
+
+    @app.post("/admin/paqet/detect")
+    def paqet_autodetect():
+        denial=authorized()
+        if denial is not None:return denial
+        csrf()
+        values=form_values()
+        found=store.detect_local_network()
+        for key in ("interface_name","local_ip","gateway_mac"):
+            if found.get(key):
+                values[key]=found[key]
+        notice=("مشخصات شبکه از داخل کانتینر خوانده شد؛ صحت کارت شبکه و دسترسی PCAP "
+                "باید در تست واقعی بررسی شود. " +
+                ("MAC یافت نشد؛ برای اجرای واقعی باید تکمیل شود." if not found["gateway_mac"] else
+                 "MAC دروازه نیز یافت شد."))
+        return show(notice,form_values_=values)
 
     @app.route("/admin/paqet/<int:id>/edit",methods=["GET","POST"])
     def paqet_edit(id):
