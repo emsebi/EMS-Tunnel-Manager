@@ -11,25 +11,49 @@ class AdminRecoveryTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.old_data = webapp.DATA
         self.old_password_file = webapp.PASSWORD_FILE
+        self.old_bootstrap_file = webapp.BOOTSTRAP_FILE
         webapp.DATA = Path(self.tmp.name)
         webapp.PASSWORD_FILE = webapp.DATA / "admin-password.hash"
+        webapp.BOOTSTRAP_FILE = webapp.DATA / "setup-code"
         (webapp.DATA / "public.key").write_text("TEST_PUBLIC_KEY")
 
     def tearDown(self):
         webapp.DATA = self.old_data
         webapp.PASSWORD_FILE = self.old_password_file
+        webapp.BOOTSTRAP_FILE = self.old_bootstrap_file
         self.tmp.cleanup()
 
     def test_terminal_reset_persists_new_password(self):
         with patch("getpass.getpass", side_effect=["long-new-password-123", "long-new-password-123"]):
             webapp.reset_password_cli()
         self.assertTrue(webapp.password_matches("long-new-password-123"))
-        self.assertFalse(webapp.password_matches(webapp.DEFAULT_PASSWORD))
+        self.assertFalse(webapp.password_matches("EMSebi-Setup-2026"))
         # After second reset old credentials no longer work
         with patch("getpass.getpass", side_effect=["changed-admin-password-456", "changed-admin-password-456"]):
             webapp.reset_password_cli()
         self.assertFalse(webapp.password_matches("long-new-password-123"))
         self.assertTrue(webapp.password_matches("changed-admin-password-456"))
+
+    def test_first_run_setup_code_and_login(self):
+        webapp.bootstrap_setup_code()
+        code = webapp.BOOTSTRAP_FILE.read_text().strip()
+        self.assertGreater(len(code), 16)
+        client = webapp.app.test_client()
+        page = client.get("/admin")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"First-time admin setup", page.data)
+        bad = client.post("/admin/setup", data={
+            "csrf": webapp.CSRF, "code": "wrong",
+            "new": "my-secure-password-123", "confirm": "my-secure-password-123"})
+        self.assertEqual(bad.status_code, 403)
+        good = client.post("/admin/setup", data={
+            "csrf": webapp.CSRF, "code": code,
+            "new": "my-secure-password-123", "confirm": "my-secure-password-123"})
+        self.assertEqual(good.status_code, 303)
+        self.assertFalse(webapp.BOOTSTRAP_FILE.exists())
+        self.assertTrue(webapp.password_matches("my-secure-password-123"))
+        webapp.bootstrap_setup_code()
+        self.assertFalse(webapp.BOOTSTRAP_FILE.exists())
 
     def test_update_check_requires_auth(self):
         client = webapp.app.test_client()
