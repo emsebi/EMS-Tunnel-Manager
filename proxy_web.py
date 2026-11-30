@@ -70,7 +70,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <td><div class="actions"><a class="button secondary" href="/admin/profiles/{{p.id}}/edit">ویرایش</a>
 <form method="post" action="/admin/profiles/{{p.id}}/delete" onsubmit="return confirm('حذف این پروفایل؟')">
 <input type="hidden" name="csrf" value="{{csrf}}">
-<button class="danger" type="submit">حذف</button></form></div></td></tr>
+<button class="danger" type="submit">حذف</button></form><button type="button" class="secondary" disabled title="تا اتصال موتور واقعی">تست لینک (بعداً)</button></div></td></tr>
 {% endfor %}
 </tbody></table></div>{% if not items %}<p class="muted">هنوز پروفایلی ثبت نشده است. از فرم کناری اولین لینک را وارد کن.</p>{% endif %}
 </section>
@@ -104,7 +104,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 {% for p in items %}<tr><td>{{p.ingress_label}}</td><td>{{p.engine}} / {{p.protocol}}</td><td>{{p.output_label}}</td></tr>{% endfor %}
 </table></div></section>
 <section class="panel" id="diagnostics"><h2>تست لینک و پهنای باند</h2>
-<p class="warn">منتظر اتصال موتور واقعی</p>
+<div class="actions"><button type="button" disabled>تست Ping</button><button type="button" disabled>تست سرعت (Mbps)</button><button type="button" disabled>بررسی IP خروجی</button></div><p class="warn">منتظر اتصال موتور واقعی</p>
 <p class="muted">در نسخه رابط کاربری، Ping واقعی تونل، Handshake، IP خروجی و Mbps اندازه‌گیری یا شبیه‌سازی نمی‌شوند. بعداً در همین قسمت دکمه تست هر پروفایل و نتایج واقعی نمایش داده می‌شود.</p>
 </section>
 </div></div>
