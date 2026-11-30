@@ -61,6 +61,10 @@ class ProxyProfileTests(unittest.TestCase):
         self.assertEqual(info["transport"],"grpc")
 
     def test_no_fake_link_health(self):
+        profiles.save(webapp.DATA, dict(name="DE",protocol="vless",engine="xray",
+            address="example.net",port=443,transport="tcp",security="reality",
+            sni="example.net",raw="",remark="",
+            ingress_label="MikroTik VETH",output_label="Tunnel-01"))
         self.assertIn("تست نشده",self.client.get("/admin/profiles",headers=self.auth).get_data(as_text=True))
 
 
