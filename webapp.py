@@ -20,6 +20,7 @@ from flask import Flask, Response, abort, render_template_string, request, send_
 from werkzeug.security import generate_password_hash, check_password_hash
 from tunnelctl import generate_keys, render, valid_pubkey
 from diagnostics import handshake_status
+import multipath_web
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8192
@@ -183,6 +184,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
 <button name="action" value="stop">Stop tunnel</button></form>
 <p>Only peer /32 is enabled; LAN routes and firewall remain administrator-managed.</p>
+<p><a href="/admin/tunnels"><strong>Manage multiple tunnels / مدیریت چند تانل</strong></a></p>
 <p><a href="/admin/password">Change admin password</a></p>
 <h3>Updates / آپدیت</h3><p>Installed version: {{ version }}</p>
 <form method="post" action="/admin/check-update"><input type="hidden" name="csrf" value="{{ csrf }}">
@@ -321,6 +323,8 @@ def admin():
                     pass
             return page(True, "Apply failed; previous configuration restoration attempted"), 500
         return page(True, "Configuration applied; check peer handshake")
+
+multipath_web.register(app, sys.modules[__name__])
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "reset-password":
