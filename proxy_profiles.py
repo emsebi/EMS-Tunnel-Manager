@@ -36,8 +36,14 @@ def database(data):
         name TEXT NOT NULL, protocol TEXT NOT NULL, engine TEXT NOT NULL,
         address TEXT NOT NULL, port INTEGER NOT NULL, transport TEXT NOT NULL,
         security TEXT NOT NULL, sni TEXT NOT NULL, remark TEXT NOT NULL,
-        raw TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL
+        raw TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL,
+        ingress_label TEXT NOT NULL DEFAULT 'MikroTik VETH',
+        output_label TEXT NOT NULL DEFAULT 'Not assigned'
     )""")
+    existing = {row[1] for row in connection.execute("PRAGMA table_info(profiles)")}
+    for key, default in (("ingress_label", "MikroTik VETH"), ("output_label", "Not assigned")):
+        if key not in existing:
+            connection.execute(f"ALTER TABLE profiles ADD COLUMN {key} TEXT NOT NULL DEFAULT '{default}'")
     connection.commit()
     return connection
 
@@ -139,9 +145,12 @@ def validate_record(item):
     if len(sni) > 253:
         raise ValueError("SNI is too long.")
     remark = str(item.get("remark", "")).strip()
+    ingress_label = str(item.get("ingress_label", "MikroTik VETH")).strip()[:80]
+    output_label = str(item.get("output_label", "Not assigned")).strip()[:80]
     return dict(name=name, engine=engine, protocol=protocol, transport=transport,
                 security=security, address=address, port=port, raw=raw, sni=sni,
-                remark=remark[:256])
+                remark=remark[:256], ingress_label=ingress_label,
+                output_label=output_label)
 
 
 def save(data, item):
@@ -149,17 +158,31 @@ def save(data, item):
     now = int(time.time())
     with database(data) as db:
         cursor = db.execute("""INSERT INTO profiles
-        (name,protocol,engine,address,port,transport,security,sni,remark,raw,created,updated)
-        VALUES (:name,:protocol,:engine,:address,:port,:transport,:security,:sni,:remark,:raw,:created,:updated)""",
+        (name,protocol,engine,address,port,transport,security,sni,remark,raw,ingress_label,output_label,created,updated)
+        VALUES (:name,:protocol,:engine,:address,:port,:transport,:security,:sni,:remark,:raw,:ingress_label,:output_label,:created,:updated)""",
         dict(**fields, created=now, updated=now))
         return cursor.lastrowid
+
+
+
+def update(data, profile_id, item):
+    fields = validate_record(item)
+    with database(data) as db:
+        cursor = db.execute("""UPDATE profiles SET
+        name=:name,protocol=:protocol,engine=:engine,address=:address,port=:port,
+        transport=:transport,security=:security,sni=:sni,remark=:remark,raw=:raw,
+        ingress_label=:ingress_label,output_label=:output_label,updated=:updated
+        WHERE id=:id""", dict(**fields, updated=int(time.time()), id=int(profile_id)))
+        if cursor.rowcount != 1:
+            raise LookupError("Profile not found")
+    return int(profile_id)
 
 
 def listing(data):
     with database(data) as db:
         # Never put raw links with credentials in a list API.
         return [dict(row) for row in db.execute("""SELECT id,name,engine,protocol,address,
-        port,transport,security,sni,remark,created,updated FROM profiles ORDER BY id DESC""")]
+        port,transport,security,sni,remark,ingress_label,output_label,created,updated FROM profiles ORDER BY id DESC""")]
 
 
 def detail(data, profile_id):
