@@ -11,14 +11,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t ems-tunnel-manager:0.2.0-lab .
-      - name: HTTP smoke test (no real tunnel)
+      - name: HTTP first-run setup and auth smoke test
         run: |
-          docker run -d --name ems-smoke -p 127.0.0.1:18096:8080 -e EMS_ADMIN_PASSWORD=ci-only-test-password-123 ems-tunnel-manager:0.2.0-lab
+          docker run -d --name ems-smoke -p 127.0.0.1:18096:8080 ems-tunnel-manager:0.2.0-lab
           trap 'docker logs ems-smoke; docker rm -f ems-smoke' EXIT
           curl --retry 15 --retry-delay 1 --retry-all-errors --max-time 3 -fsS http://127.0.0.1:18096/healthz
-          curl -fsS http://127.0.0.1:18096/ | grep 'Tunnel status'
+          curl -fsS http://127.0.0.1:18096/admin | grep 'First-time admin setup'
+          CODE="$(docker exec ems-smoke cat /data/setup-code)"
+          # Webapp CSRF is process-local; read it from the setup form.
+          # Extract it from the server-rendered bootstrap form instead.
+          CSRF="$(curl -fsS http://127.0.0.1:18096/admin | sed -n 's/.*name="csrf" value="\\([^"]*\\)".*/\\1/p')"
+          test -n "$CSRF"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18096/admin/setup --data-urlencode "csrf=$CSRF" --data-urlencode "code=$CODE" --data-urlencode "new=ci-only-password-test-123" --data-urlencode "confirm=ci-only-password-test-123")" = 303
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18096/admin)" = 401
-          curl -fsS -u admin:ci-only-test-password-123 http://127.0.0.1:18096/admin | grep 'Local public key'
+          curl -fsS -u admin:ci-only-password-test-123 http://127.0.0.1:18096/admin | grep 'Local public key'
+          docker exec ems-smoke python3 /app/webapp.py status | grep '"password_file": true'
       - run: docker save ems-tunnel-manager:0.2.0-lab | gzip > ems-tunnel-manager-0.2.0-lab-amd64.tar.gz
       - uses: actions/upload-artifact@v4
         with:
