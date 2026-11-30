@@ -25,12 +25,13 @@ class RoutingTests(unittest.TestCase):
         with patch.object(policyctl,"command",side_effect=fake):
             policyctl.activate("wg1")
             policyctl.deactivate("wg1")
-        self.assertEqual(commands[0],("ip","-4","route","replace","unreachable","default","table","101"))
+        self.assertEqual(commands[0],("ip","-4","route","replace","unreachable","default","table","101","metric","427"))
         self.assertIn(("ip","-4","rule","add","from","10.250.0.10/32",
                        "table","101","priority","1101"),commands)
         self.assertIn(("ip","-4","route","replace","default","dev","wg1",
-                       "table","101"),commands)
-        self.assertEqual(commands[-2],("ip","-4","rule","show"))
+                       "table","101","metric","10"),commands)
+        self.assertIn(("ip","-4","rule","show"),commands)
+        self.assertIn(("ip","-4","route","del","default","dev","wg1","table","101","metric","10"), commands)
 
     def test_full_tunnel_configs_and_destination_forwarding(self):
         with tempfile.TemporaryDirectory() as path:
