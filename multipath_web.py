@@ -24,7 +24,7 @@ th,td{text-align:left;padding:9px;border-bottom:1px solid #34445a}
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EMS Tunnel Manager - Multiple Tunnels</title>""" + STYLE + """
-<main><p><a href="/admin">← Admin</a></p><h1>EMS Tunnel Manager · Multiple Tunnels</h1>
+<main><p><a href="/">← Status</a> · <a href="/admin/legacy">Legacy WG0 setup</a></p><h1>EMS Tunnel Manager · Multiple Tunnels</h1>
 <p class="hint">One container. Named WireGuard tunnels, independent UDP ports and live telemetry.
 Other transports (VLESS/VMess/BackPack) and RouterOS policy forwarding are not implemented yet.</p>
 {% if notice %}<section>{{notice}}</section>{% endif %}
