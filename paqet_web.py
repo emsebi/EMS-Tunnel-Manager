@@ -95,6 +95,19 @@ placeholder="aa:bb:cc:dd:ee:ff" value="{{form.gateway_mac}}"></label>
 <a href="https://github.com/hanselime/paqet">hanselime/paqet</a> با مجوز MIT است.
 هنوز هیچ سرعت، پینگ، IP خروجی یا اتصال واقعی در EMS تأیید نشده است.</div>
 </section>
+
+<section class="panel"><h2>پیش‌نیاز اتصال انواع تانل (قبل از اجرا)</h2>
+<p class="muted">این جدول برای انتخاب درست معماری است؛ پورت‌ها نمونه‌اند و باید طبق تنظیمات واقعی سرور تعیین شوند.</p>
+<div class="scroll"><table>
+<tr><th>روش / نقش</th><th>روتر خانه پشت NAT</th><th>نیاز سمت سرور خارج</th></tr>
+<tr><td>Paqet (Client)</td><td>معمولاً بدون Port Forward در خانه، اما وابسته به نوع NAT و Raw Packet</td><td>آدرس قابل دسترس، پورت Raw TCP (ترجیحاً غیراستاندارد مانند 9999)، Firewall مناسب</td></tr>
+<tr><td>VLESS / VMess / Reality</td><td>Client پشت NAT قابل استفاده</td><td>سرور قابل دسترس با پورت انتخابی (443 فقط نمونه)</td></tr>
+<tr><td>Backhaul / Reverse TCP</td><td>در نقش اتصال‌گیرنده معمولاً بدون Forward</td><td>Listener قابل دسترس و پورت تعریف‌شده (2022 فقط نمونه)</td></tr>
+<tr><td>WireGuard Client</td><td>اغلب پشت NAT قابل استفاده</td><td>سرور WireGuard با UDP قابل دسترس</td></tr>
+<tr><td>GRE / IPIP</td><td>نیازمند مسیریابی عمومی یا NAT خاص؛ مناسب همه NATها نیست</td><td>پروتکل IP مستقل؛ صرفاً Forward کردن TCP 443/2022 کافی نیست</td></tr>
+<tr><td>VXLAN / OpenVPN Server</td><td>اگر سرور پشت NAT باشد باید پورت UDP/TCP مربوط Forward شود</td><td>پورت و دسترسی وابسته به سناریو؛ VXLAN معمولاً UDP 4789</td></tr>
+</table></div>
+</section>
 </div>
 """
 
