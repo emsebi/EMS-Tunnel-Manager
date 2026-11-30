@@ -25,8 +25,8 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8192
 DATA = Path(os.environ.get("EMS_DATA", "/data"))
 CONF = DATA / "wg0.conf"
-DEFAULT_PASSWORD = "EMSebi-Setup-2026"
-PASSWORD = os.environ.get("EMS_ADMIN_PASSWORD") or DEFAULT_PASSWORD
+BOOTSTRAP_FILE = DATA / "setup-code"
+# No shared/default login password: first-run setup requires a one-time console code.
 PASSWORD_FILE = DATA / "admin-password.hash"
 PUBLIC_URL = os.environ.get("EMS_PUBLIC_URL", "http://localhost:8096")
 APP_VERSION = "0.2.0-lab"
@@ -63,12 +63,65 @@ def admin_ok():
                 password_matches(auth.password or ""))
 
 def password_matches(password):
-    if PASSWORD_FILE.exists():
-        return check_password_hash(PASSWORD_FILE.read_text().strip(), password)
-    return hmac.compare_digest(password.encode(), PASSWORD.encode())
+    if not PASSWORD_FILE.exists():
+        return False
+    return check_password_hash(PASSWORD_FILE.read_text().strip(), password)
 
 def needs_password_change():
-    return password_matches(DEFAULT_PASSWORD)
+    return not PASSWORD_FILE.exists()
+
+def bootstrap_setup_code():
+    """A single setup code persists across restarts until the first password is chosen."""
+    if PASSWORD_FILE.exists():
+        return
+    if not BOOTSTRAP_FILE.exists():
+        fd = os.open(BOOTSTRAP_FILE, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(secrets.token_urlsafe(18))
+    print("EMS FIRST START: setup code = " + BOOTSTRAP_FILE.read_text().strip(),
+          flush=True)
+    print("Open /admin, enter setup code and choose your admin password.", flush=True)
+
+def setup_page(message=""):
+    return render_template_string("""<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/static/style.css"></head><body><main>
+<section class="panel"><h1>First-time admin setup / راه‌اندازی اولیه</h1>
+<p>Read your one-time setup code from the container terminal:
+<code>cat /data/setup-code</code></p>
+<p>Then set your own admin password. No preset/default password exists.</p>
+{% if message %}<p role="alert">{{message}}</p>{% endif %}
+<form method="post" action="/admin/setup">
+<input type="hidden" name="csrf" value="{{csrf}}">
+<label>One-time setup code<input type="text" name="code" required autocomplete="off"></label>
+<label>New password (12+ characters)<input type="password" name="new" minlength="12" maxlength="128" required></label>
+<label>Confirm password<input type="password" name="confirm" minlength="12" maxlength="128" required></label>
+<button type="submit">Set admin password / ایجاد رمز</button>
+</form></section></main></body></html>""",csrf=CSRF,message=message)
+
+@app.route("/admin/setup", methods=["POST"])
+def admin_setup():
+    if PASSWORD_FILE.exists():
+        abort(403)
+    if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
+        abort(403)
+    try:
+        code = BOOTSTRAP_FILE.read_text().strip()
+    except OSError:
+        abort(503)
+    if not hmac.compare_digest(request.form.get("code", ""), code):
+        time.sleep(0.5)
+        return setup_page("Invalid setup code / کد راه‌اندازی اشتباه است"), 403
+    new = request.form.get("new", "")
+    if not (12 <= len(new) <= 128) or new != request.form.get("confirm"):
+        return setup_page("Password must be 12-128 characters and match confirmation"), 400
+    with LOCK:
+        if PASSWORD_FILE.exists():
+            abort(403)
+        save_admin_password(new)
+        BOOTSTRAP_FILE.unlink(missing_ok=True)
+    return Response("Password created. Open /admin and log in as admin.",
+                    303, {"Location": "/admin"})
 
 def save_admin_password(password):
     tmp = DATA / "admin-password.new"
@@ -90,9 +143,10 @@ def reset_password_cli():
     DATA.mkdir(parents=True, exist_ok=True)
     one = getpass.getpass("New EMS admin password (12-128 characters): ")
     two = getpass.getpass("Repeat password: ")
-    if one != two or not (12 <= len(one) <= 128) or one == DEFAULT_PASSWORD:
+    if one != two or not (12 <= len(one) <= 128) :
         raise SystemExit("Password mismatch or invalid new password")
     save_admin_password(one)
+    BOOTSTRAP_FILE.unlink(missing_ok=True)
     print("Admin password reset. Sign in using the new password; old browser Basic credentials may need clearing.")
 
 def challenge():
@@ -163,6 +217,8 @@ def worker():
 
 @app.get("/admin/password")
 def change_password():
+    if needs_password_change():
+        return setup_page()
     if not admin_ok():
         return challenge()
     return password_page()
@@ -201,18 +257,20 @@ def admin_check_update():
 
 @app.route("/admin", methods=["GET", "POST"])
 def admin():
+    if needs_password_change():
+        if request.method == "GET":
+            return setup_page()
+        abort(403)
     if not admin_ok():
         return challenge()
     if request.method == "GET":
-        if needs_password_change():
-            return password_page()
         return page(True)
     if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
         abort(403)
     with LOCK:
         if request.form.get("action") == "password":
             new = request.form.get("new","")
-            if not password_matches(request.form.get("current","")) or len(new)<12 or len(new)>128 or new==DEFAULT_PASSWORD or new!=request.form.get("confirm"):
+            if not password_matches(request.form.get("current","")) or len(new)<12 or len(new)>128 or new!=request.form.get("confirm"):
                 return password_page("Use a different password (12–128 characters), enter current password and confirm."), 400
             save_admin_password(new)
             return challenge()
@@ -274,13 +332,12 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if len(sys.argv) != 1:
         raise SystemExit("Usage: python3 webapp.py [reset-password|status]")
-    if len(PASSWORD) < 16:
-        raise SystemExit("Set EMS_ADMIN_PASSWORD to at least 16 characters")
     parsed = urlsplit(PUBLIC_URL)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
         raise SystemExit("Invalid EMS_PUBLIC_URL")
     os.umask(0o077)
     DATA.mkdir(parents=True, exist_ok=True)
+    bootstrap_setup_code()
     if not (DATA / "private.key").exists():
         generate_keys(DATA)
     if CONF.exists():
