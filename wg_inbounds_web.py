@@ -20,7 +20,7 @@ PAGE="""<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="sub">ثبت و طراحی · اتصال واقعی در مرحله تست هسته</div></header>
 <nav class="nav"><a href="/admin/profiles">خروجی‌های VLESS / VMess</a>
 <a class="active" href="/admin/wg-inbounds">ورودی WireGuard</a>
-<a href="/admin/inputs">نشانه‌های دیگر ورودی</a></nav>
+<a href="/admin/inputs">نشانه‌های دیگر ورودی</a><a href="/admin/paqet">خروجی Paqet</a></nav>
 <h1>ورودی‌های WireGuard</h1>
 <p class="muted">همان سناریوی تست‌شده x-ui: MikroTik با WireGuard به کانتینر وارد می‌شود؛
 هر ورودی به یک پروفایل خروجی مثل Germany یا Tunnel 1 وصل می‌شود.</p>
