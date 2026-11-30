@@ -9,6 +9,7 @@ import base64
 import hmac
 import ipaddress
 import os
+import re
 from pathlib import Path
 import secrets
 import subprocess
@@ -60,13 +61,27 @@ def status():
 
 def admin_ok():
     auth = request.authorization
-    return bool(auth and auth.type == "basic" and auth.username == "admin" and
+    return bool(auth and auth.type == "basic" and auth.username == admin_username() and
                 password_matches(auth.password or ""))
 
-def password_matches(password):
+def admin_credentials():
     if not PASSWORD_FILE.exists():
-        return False
-    return check_password_hash(PASSWORD_FILE.read_text().strip(), password)
+        return "admin", ""
+    value = PASSWORD_FILE.read_text().strip()
+    if value.startswith("{"):
+        record = json.loads(value)
+        return record["username"], record["hash"]
+    return "admin", value
+
+def admin_username():
+    return admin_credentials()[0]
+
+def valid_admin_username(name):
+    return bool(re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name))
+
+def password_matches(password):
+    _, digest = admin_credentials()
+    return bool(digest and check_password_hash(digest, password))
 
 def needs_password_change():
     return not PASSWORD_FILE.exists()
@@ -95,6 +110,7 @@ def setup_page(message=""):
 <form method="post" action="/admin/setup">
 <input type="hidden" name="csrf" value="{{csrf}}">
 <label>One-time setup code<input type="text" name="code" required autocomplete="off"></label>
+<label>Administrator username<input type="text" name="username" value="admin" required maxlength="64" pattern="[A-Za-z0-9_.-]+"></label>
 <label>New password (6+ characters)<input type="password" name="new" minlength="6" maxlength="128" required></label>
 <label>Confirm password<input type="password" name="confirm" minlength="6" maxlength="128" required></label>
 <button type="submit">Set admin password / ایجاد رمز</button>
@@ -113,20 +129,26 @@ def admin_setup():
     if not hmac.compare_digest(request.form.get("code", ""), code):
         time.sleep(0.5)
         return setup_page("Invalid setup code / کد راه‌اندازی اشتباه است"), 403
+    username = request.form.get("username", "admin").strip()
+    if not valid_admin_username(username):
+        return setup_page("Invalid administrator username"), 400
     new = request.form.get("new", "")
     if not (6 <= len(new) <= 128) or new != request.form.get("confirm"):
         return setup_page("Password must be 6-128 characters and match confirmation"), 400
     with LOCK:
         if PASSWORD_FILE.exists():
             abort(403)
-        save_admin_password(new)
+        save_admin_password(new, username)
         BOOTSTRAP_FILE.unlink(missing_ok=True)
-    return Response("Password created. Open /admin and log in as admin.",
+    return Response("Account created. Open /admin and sign in.",
                     303, {"Location": "/admin"})
 
-def save_admin_password(password):
+def save_admin_password(password, username=None):
+    username = admin_username() if username is None else username
+    if not valid_admin_username(username):
+        raise ValueError("Invalid administrator username")
     tmp = DATA / "admin-password.new"
-    tmp.write_text(generate_password_hash(password))
+    tmp.write_text(json.dumps({"username": username, "hash": generate_password_hash(password)}))
     tmp.chmod(0o600)
     tmp.replace(PASSWORD_FILE)
 
@@ -142,11 +164,14 @@ def reset_password_cli():
     """Rotate the persistent web admin password with no current-password requirement."""
     os.umask(0o077)
     DATA.mkdir(parents=True, exist_ok=True)
+    username = input(f"Administrator username [{admin_username()}]: ").strip() or admin_username()
+    if not valid_admin_username(username):
+        raise SystemExit("Invalid administrator username")
     one = getpass.getpass("New EMS admin password (6-128 characters): ")
     two = getpass.getpass("Repeat password: ")
     if one != two or not (6 <= len(one) <= 128) :
         raise SystemExit("Password mismatch or invalid new password")
-    save_admin_password(one)
+    save_admin_password(one, username)
     BOOTSTRAP_FILE.unlink(missing_ok=True)
     print("Admin password reset. Sign in using the new password; old browser Basic credentials may need clearing.")
 
@@ -236,7 +261,7 @@ def qr():
     return Response(result.stdout, mimetype="image/png")
 
 def password_page(message=""):
-    return render_template_string("""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/style.css"></head><body><main><section class="panel"><h1>Change admin password / تغییر رمز مدیر</h1><p>{{message}}</p><form method="post" action="/admin"><input type="hidden" name="csrf" value="{{csrf}}"><label>Current password<input type="password" name="current" required></label><label>New password<input type="password" name="new" minlength="6" required></label><label>Confirm password<input type="password" name="confirm" minlength="6" required></label><button name="action" value="password">Save / ذخیره</button></form></section></main></body></html>""",message=message,csrf=CSRF)
+    return render_template_string("""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/style.css"></head><body><main><section class="panel"><h1>Change admin password / تغییر رمز مدیر</h1><p>{{message}}</p><form method="post" action="/admin"><input type="hidden" name="csrf" value="{{csrf}}"><label>Administrator username<input type="text" name="username" value="{{username}}" required maxlength="64" pattern="[A-Za-z0-9_.-]+"></label><label>Current password<input type="password" name="current" required></label><label>New password<input type="password" name="new" minlength="6" required></label><label>Confirm password<input type="password" name="confirm" minlength="6" required></label><button name="action" value="password">Save / ذخیره</button></form></section></main></body></html>""",message=message,csrf=CSRF,username=admin_username())
 
 @app.post("/admin/check-update")
 def admin_check_update():
@@ -279,10 +304,13 @@ def admin():
         abort(403)
     with LOCK:
         if request.form.get("action") == "password":
+            username = request.form.get("username",admin_username()).strip()
+            if not valid_admin_username(username):
+                return password_page("Invalid administrator username"), 400
             new = request.form.get("new","")
             if not password_matches(request.form.get("current","")) or len(new)<6 or len(new)>128 or new!=request.form.get("confirm"):
                 return password_page("Use a different password (6–128 characters), enter current password and confirm."), 400
-            save_admin_password(new)
+            save_admin_password(new, username)
             return challenge()
         if needs_password_change():
             return password_page(), 403
