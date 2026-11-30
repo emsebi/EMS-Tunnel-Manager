@@ -4,6 +4,7 @@ import json
 from urllib.parse import quote
 from flask import abort, redirect, render_template_string, request
 import proxy_profiles as store
+import ingress_routes as ingress
 
 CSS = """
 <style>
@@ -48,7 +49,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="sub">مدیریت پروفایل‌ها، هسته‌ها و مسیرها | Admin Panel</div></div>
 <div class="sub">نسخه نمای پنل · بدون اتصال به موتور تانل</div></header>
 <nav class="nav"><a class="active" href="/admin/profiles">پروفایل‌ها</a>
-<a href="/admin/profiles#add">ایجاد پروفایل</a><a href="/admin/profiles#routing">ورودی / خروجی</a>
+<a href="/admin/profiles#add">ایجاد پروفایل</a><a href="/admin/inputs">ورودی‌ها و مسیرها</a>
 <a href="/admin/profiles#diagnostics">تست لینک</a>
 <a href="/admin/tunnels">WireGuard (آزمایشی)</a><a href="/admin/legacy">تنظیمات قدیمی</a></nav>
 <h1>مدیریت تانل‌ها و خروجی‌ها</h1>
@@ -56,7 +57,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="grid">
 <div class="kpi"><span>پروفایل‌های ذخیره‌شده</span><b>{{count}}</b></div>
 <div class="kpi"><span>هسته‌ها</span><b>{{engines}}</b></div>
-<div class="kpi"><span>مسیرهای تعریف‌شده</span><b>{{routes}}</b></div>
+<div class="kpi"><span>ورودی‌های نگاشت‌شده</span><b>{{routes}}</b></div>
 <div class="kpi"><span>اتصال فعال تأییدشده</span><b>—</b></div>
 </div>
 {% if notice %}<section class="panel" style="margin-top:14px"><strong>{{notice}}</strong></section>{% endif %}
@@ -89,7 +90,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <label>آدرس سرور مقصد<input name="address" dir="ltr" value="{{form.address}}" placeholder="server.example.com"></label>
 <label>پورت سرور<input name="port" type="number" min="1" max="65535" value="{{form.port}}"></label>
 <label>SNI / Server Name<input name="sni" dir="ltr" value="{{form.sni}}"></label>
-<label>ورودی از MikroTik<input name="ingress_label" value="{{form.ingress_label}}" placeholder="VETH / DSCP / SNAT"></label>
+<label>برچسب ورودی پیش‌فرض (اختیاری)<input name="ingress_label" value="{{form.ingress_label}}" placeholder="VETH / DSCP / SNAT"></label>
 <label>نام خروجی / Route<input name="output_label" value="{{form.output_label}}" placeholder="Tunnel-01"></label>
 </div>
 <label>توضیحات<input name="remark" value="{{form.remark}}" maxlength="256"></label>
@@ -98,10 +99,13 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 </section>
 </div>
 <div class="layout">
-<section class="panel" id="routing"><h2>ورودی / خروجی (پیش‌نمایش طراحی)</h2>
-<div class="note">MikroTik به‌تنهایی گروه‌ها و مسیر کاربران را تعیین می‌کند. ستون‌های ورودی و خروجی فعلاً برای نام‌گذاری و آماده‌سازی سناریو هستند و هنوز قواعد واقعی Routing را تغییر نمی‌دهند.</div>
-<div class="scroll"><table><tr><th>ورودی</th><th>موتور</th><th>خروجی</th></tr>
-{% for p in items %}<tr><td>{{p.ingress_label}}</td><td>{{p.engine}} / {{p.protocol}}</td><td>{{p.output_label}}</td></tr>{% endfor %}
+<section class="panel" id="routing"><h2>مدیریت مسیرهای ورودی → خروجی</h2>
+<p class="muted">برای هر ورودی یک شناسه SNAT/DSCP/Address List انتخاب و آن را به یکی از پروفایل‌های خروجی متصل کن. چند ورودی می‌توانند خروجی یکسانی داشته باشند.</p>
+<div class="note">ثبت این نگاشت‌ها هنوز ترافیک را تغییر نمی‌دهد؛ فعال‌سازی موتور و قوانین MikroTik در مرحله تست فنی است.</div>
+<p><a class="button" href="/admin/inputs">تعریف و مدیریت ورودی‌ها</a></p>
+<div class="scroll"><table><tr><th>ورودی</th><th>شناسه</th><th>خروجی</th></tr>
+{% for r in input_routes %}<tr><td>{{r.name}}</td><td dir="ltr">{{r.marker_value}}</td>
+<td>{{r.output_name or 'انتخاب نشده'}}</td></tr>{% endfor %}
 </table></div></section>
 <section class="panel" id="diagnostics"><h2>تست لینک و پهنای باند</h2>
 <div class="actions"><button type="button" disabled>تست Ping</button><button type="button" disabled>تست سرعت (Mbps)</button><button type="button" disabled>بررسی IP خروجی</button></div><p class="warn">منتظر اتصال موتور واقعی</p>
@@ -138,6 +142,7 @@ def register(app, main):
 
     def show(notice="", editing=None, values=None, status=200):
         items = store.listing(main.DATA)
+        mapped = ingress.listing(main.DATA)
         form = dict(name="", engine="xray", protocol="vless", security="reality",
                     transport="tcp", address="", port="", sni="",
                     raw="", remark="", ingress_label="MikroTik VETH",
@@ -145,9 +150,9 @@ def register(app, main):
         if values:
             form.update(values)
         engines = len({p["engine"] for p in items})
-        routes = len({p["output_label"] for p in items if p["output_label"]!="Not assigned"})
+        routes = sum(1 for r in mapped if r["profile_id"] is not None)
         return render_template_string(PAGE, count=len(items), engines=engines,
-                  routes=routes, items=items, form=form, csrf=main.CSRF,
+                  routes=routes, items=items, input_routes=mapped, form=form, csrf=main.CSRF,
                   engines_list=store.ENGINES, protocols=store.PROTOCOLS,
                   transports=store.TRANSPORTS, securities=store.SECURITIES,
                   notice=notice, editing=editing,
