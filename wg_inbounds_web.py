@@ -4,6 +4,7 @@ This UI records configs only; no WireGuard daemon/Xray engine starts here.
 """
 import sqlite3
 import subprocess
+from urllib.parse import urlsplit
 from flask import abort, redirect, render_template_string, request, Response
 
 import wg_inbounds as store
@@ -123,8 +124,10 @@ def register(app, main):
     def view(message="",editing=None,values=None,status=200):
         items=store.listing(main.DATA)
         profiles=proxy_profiles.listing(main.DATA)
-        form=dict(name="",endpoint_host="10.1.1.5",listen_port="51830",
-                  server_address="10.230.1.1/30",client_address="10.230.1.2/30",
+        slot = (max([x["id"] for x in items], default=0) + 1)
+        default_host = urlsplit(main.PUBLIC_URL).hostname or ""
+        form=dict(name="",endpoint_host=default_host,listen_port=str(51830 + slot - 1),
+                  server_address=f"10.230.{slot}.1/30",client_address=f"10.230.{slot}.2/30",
                   outbound_profile_id="",enabled=1,note="")
         if values:
             form.update(values)
