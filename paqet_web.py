@@ -77,6 +77,7 @@ placeholder="aa:bb:cc:dd:ee:ff" value="{{form.gateway_mac}}"></label>
 <textarea name="server_reference" placeholder="کانفیگ دریافتی از سرور خارج؛ فقط ذخیره می‌شود">{{form.server_reference}}</textarea></label>
 <div class="actions"><button type="submit">ذخیره پروفایل و ایجاد خروجی SOCKS</button>
 <button type="submit" class="secondary" formaction="/admin/paqet/detect" formmethod="post">تشخیص خودکار کارت شبکه / IP / MAC</button>
+<button type="submit" class="secondary" formaction="/admin/paqet/import" formmethod="post">خواندن اطلاعات کانفیگ سرور خارج</button>
 {% if editing %}<a class="button secondary" href="/admin/paqet">انصراف</a>{% endif %}
 </div></form>
 </section>
@@ -163,6 +164,29 @@ def register(app, main):
             values["kcp_key"]=""
             return show("ثبت ناموفق: "+str(err),form_values_=values,status=400)
 
+
+
+    @app.post("/admin/paqet/import")
+    def paqet_import_server_config():
+        denial=authorized()
+        if denial is not None:return denial
+        csrf()
+        values=form_values()
+        try:
+            detected=store.import_server_reference(values["server_reference"])
+        except ValueError as err:
+            values["kcp_key"]=""
+            return show("کانفیگ قابل تشخیص نیست: "+str(err),
+                        form_values_=values,status=400)
+        for key in ("remote_port","kcp_key","kcp_mode","connections"):
+            if key in detected:
+                values[key]=detected[key]
+        if detected.get("remote_host") and not values["remote_host"]:
+            values["remote_host"]=detected["remote_host"]
+        msg=("پورت و تنظیمات KCP قابل شناسایی از YAML استخراج شد. "
+             "آدرس عمومی سرور و تنظیمات شبکه کلاینت را بررسی کن؛ "
+             "سپس ذخیره کن. این عمل هیچ تانلی را اجرا نمی‌کند.")
+        return show(msg,form_values_=values)
 
     @app.post("/admin/paqet/detect")
     def paqet_autodetect():
