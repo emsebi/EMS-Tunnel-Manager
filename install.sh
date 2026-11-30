@@ -25,6 +25,12 @@ ensure_docker(){
   docker info >/dev/null 2>&1 || { echo 'Docker unavailable; run with sudo or use an authorized Docker account.' >&2; exit 1; }
 }
 ensure_docker
+if docker container inspect ems-tunnel-manager >/dev/null 2>&1; then
+  actual_dir="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' ems-tunnel-manager)"
+  actual_project="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' ems-tunnel-manager)"
+  [[ -n "$actual_project" && "$actual_dir" == "$PWD" ]] || { echo 'Existing container belongs to a different checkout/project. Use its original install directory.' >&2; exit 1; }
+  export COMPOSE_PROJECT_NAME="$actual_project"
+fi
 if [[ "$mode" == update ]]; then bash update.sh; exit; fi
 [[ -t 0 ]] || { echo 'Interactive terminal required.'; exit 1; }
 if [[ "$mode" == port && ! -f .env ]]; then echo 'Install or create .env first.'; exit 1; fi
