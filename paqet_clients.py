@@ -9,6 +9,7 @@ import json
 import re
 import secrets
 import sqlite3
+import subprocess
 import time
 
 import proxy_profiles
@@ -195,3 +196,34 @@ def client_yaml(data,id):
 
 def server_reference(data,id):
     return detail(data,id)["server_reference"]
+
+
+def detect_local_network():
+    """Read-only best-effort inspection of the container namespace.
+
+    Does not open a TCP/UDP connection or alter routes/firewall. The visible
+    interface may be a Docker bridge/VETH and can be unsuitable for raw PCAP.
+    """
+    result = {"interface_name": "", "local_ip": "", "gateway_mac": ""}
+    try:
+        proc = subprocess.run(["ip", "-4", "route", "get", "1.1.1.1"],
+                              capture_output=True, text=True, timeout=3, check=True)
+        text = proc.stdout
+        m_dev = re.search(r"\bdev\s+(\S+)", text)
+        m_src = re.search(r"\bsrc\s+(\d{1,3}(?:\.\d{1,3}){3})", text)
+        m_gw = re.search(r"\bvia\s+(\d{1,3}(?:\.\d{1,3}){3})", text)
+        if m_dev and IFACE.fullmatch(m_dev.group(1)):
+            result["interface_name"] = m_dev.group(1)
+        if m_src:
+            result["local_ip"] = str(ipaddress.IPv4Address(m_src.group(1)))
+        if m_gw and result["interface_name"]:
+            proc = subprocess.run(["ip", "neigh", "show", "to", m_gw.group(1),
+                                   "dev", result["interface_name"]],
+                                  capture_output=True,text=True,timeout=3,check=True)
+            m_mac=re.search(r"\blladdr\s+((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\b",
+                            proc.stdout, re.IGNORECASE)
+            if m_mac:
+                result["gateway_mac"] = m_mac.group(1).lower()
+    except (OSError,ValueError,subprocess.SubprocessError):
+        pass
+    return result
