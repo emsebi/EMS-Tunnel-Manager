@@ -1,0 +1,38 @@
+name: EMS Tunnel lab read-only inspection
+on:
+  push:
+    paths:
+      - .github/workflows/tunnel-lab-probe.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: [self-hosted, Linux, X64, ems-ipam-lab]
+    timeout-minutes: 8
+    steps:
+      - name: Identify worker and installed EMS Tunnel (no secrets)
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          echo "Runner: $RUNNER_NAME; machine: $(hostname); account: $(id -un)"
+          docker info --format 'Docker Engine {{.ServerVersion}}' || exit 1
+          docker ps -a --filter name='^/ems-tunnel-manager$' --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
+          if ! docker inspect ems-tunnel-manager >/dev/null 2>&1; then
+            echo "EMS tunnel container not installed on this runner host"
+            exit 0
+          fi
+          docker inspect ems-tunnel-manager --format 'image={{.Config.Image}} directory={{ index .Config.Labels "com.docker.compose.project.working_dir" }}'
+          echo '--- volume labels only, no credentials ---'
+          docker inspect ems-tunnel-manager --format '{{range .Mounts}}{{.Type}}:{{.Name}}->{{.Destination}}{{println}}{{end}}'
+          echo '--- health (no credentials) ---'
+          docker exec ems-tunnel-manager python3 /app/webapp.py status || true
+          echo '--- local HTTP ---'
+          curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --max-time 4 http://127.0.0.1:8096/healthz || true
+          echo '--- git status ---'
+          path="$(docker inspect ems-tunnel-manager --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}')"
+          if [ -d "$path/.git" ]; then
+            git -c safe.directory="$path" -C "$path" remote -v
+            git -c safe.directory="$path" -C "$path" status --short
+            git -c safe.directory="$path" -C "$path" log -1 --format='%h %s'
+          fi
