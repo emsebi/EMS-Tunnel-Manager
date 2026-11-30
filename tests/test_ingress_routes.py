@@ -82,7 +82,7 @@ class IngressRouteTests(unittest.TestCase):
         self.assertEqual(self.client.post(f"/admin/inputs/{rid}/edit",
                              data=data, headers=self.auth).status_code, 303)
         self.assertEqual(ingress_routes.detail(self.data,rid)["marker_value"],"172.32.1.21")
-        self.assertIn("اجرای موتور", self.client.get("/admin/inputs",
+        self.assertIn("اجرا نشده", self.client.get("/admin/inputs",
                        headers=self.auth).get_data(as_text=True))
         self.assertEqual(self.client.post(f"/admin/inputs/{rid}/delete",
                     data={"csrf":webapp.CSRF}, headers=self.auth).status_code, 303)
