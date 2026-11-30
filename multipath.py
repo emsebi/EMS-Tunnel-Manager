@@ -91,14 +91,16 @@ def init_pair(data, *, name, host, port, local, remote):
         local_listen = PORT_START + slot
         local_private, local_public = keypair()
         remote_private, remote_public = keypair()
-        # Each router-selected path is represented by a virtual SNAT source.\n        source_id = str(policyctl.identity(slot))\n        # Full tunnel IP breakout: RouterOS routes to the shared container gateway.
+        # Each router-selected path is represented by a virtual SNAT source.
+        source_id = str(policyctl.identity(slot))
+        # Full tunnel IP breakout: RouterOS routes to the shared container gateway.
         local_text = (
             "[Interface]\n"
             f"Address = {a}\nListenPort = {local_listen}\n"
             f"PrivateKey = {local_private}\nTable = off\n\n"
             "[Peer]\n"
             f"PublicKey = {remote_public}\n"
-            f"AllowedIPs = {b}/32\n"
+            f"AllowedIPs = 0.0.0.0/0\n"
             f"Endpoint = {host}:{port}\n"
             "PersistentKeepalive = 25\n"
         )
@@ -109,13 +111,14 @@ def init_pair(data, *, name, host, port, local, remote):
             f"PrivateKey = {remote_private}\nTable = off\n\n"
             "[Peer]\n"
             f"PublicKey = {local_public}\n"
-            f"AllowedIPs = {a.ip}/32\n"
+            f"AllowedIPs = {a.ip}/32, {source_id}/32\n"
             "PersistentKeepalive = 25\n"
         )
         path = root(data)
         meta = {"name": name, "interface": iface, "local": str(a),
                 "remote": str(b), "endpoint": host, "remote_port": port,
-                "listen_port": local_listen, "created": int(time.time()),\n                "source_identity": source_id, "egress_mode": "full-ip",
+                "listen_port": local_listen, "created": int(time.time()),
+                "source_identity": source_id, "egress_mode": "full-ip",
                 "remote_ready": False}
         outputs = {path / f"{iface}.conf": local_text,
                    path / f"{iface}.remote.conf": remote_text,
