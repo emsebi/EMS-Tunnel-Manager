@@ -9,10 +9,9 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
-      EMS_ADMIN_PASSWORD: "${EMS_ADMIN_PASSWORD:-EMSebi-Setup-2026}"
       EMS_PUBLIC_URL: "${EMS_PUBLIC_URL:-http://ems-tunnel.lan:8096}"
     ports:
-      - "${EMS_BIND_IP:-127.0.0.1}:${EMS_WEB_PORT:-8096}:8080/tcp"
+      - "${EMS_BIND_IP:-0.0.0.0}:${EMS_WEB_PORT:-8096}:8080/tcp"
       - "${EMS_UDP_PORT:-51820}:51820/udp"
     volumes:
       - ems-tunnel-data:/data
