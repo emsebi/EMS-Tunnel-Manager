@@ -96,6 +96,54 @@ class PaqetUITests(unittest.TestCase):
                          data={"csrf":webapp.CSRF},headers=self.header).status_code,303)
         self.assertEqual(paqet.listing(self.base),[])
 
+
+    def test_import_paqet_server_yaml_and_no_private_ip_overwrite(self):
+        yaml='''role: "server"
+listen:
+  addr: ":9999"
+network:
+  interface: "eth0"
+  ipv4:
+    addr: "10.0.0.100:9999"
+transport:
+  protocol: "kcp"
+  conn: 3
+  kcp:
+    mode: "fast2"
+    key: "shared-kcp-secret"
+'''
+        parsed=paqet.import_server_reference(yaml)
+        self.assertEqual(parsed["remote_port"],"9999")
+        self.assertEqual(parsed["kcp_key"],"shared-kcp-secret")
+        self.assertEqual(parsed["kcp_mode"],"fast2")
+        self.assertEqual(parsed["connections"],"3")
+        self.assertNotIn("remote_host",parsed)
+        values=dict(self.values,csrf=webapp.CSRF,server_reference=yaml,kcp_key="")
+        result=self.client.post("/admin/paqet/import",
+                      headers=self.header,data=values)
+        self.assertEqual(result.status_code,200)
+        html=result.data.decode("utf-8")
+        self.assertIn('value="shared-kcp-secret"',html)
+        self.assertEqual(paqet.listing(self.base),[])
+        with self.assertRaises(ValueError):
+            paqet.import_server_reference('role: "client"\nserver:\n  addr: "x:99"\n')
+
+    def test_network_autodetect_is_readonly_and_does_not_save(self):
+        values=dict(self.values,csrf=webapp.CSRF,kcp_key="")
+        with patch.object(paqet,"detect_local_network",return_value={
+             "interface_name":"eth1","local_ip":"10.99.99.2","gateway_mac":"aa:bb:cc:dd:ee:ff"}):
+            result=self.client.post("/admin/paqet/detect",
+                                   headers=self.header,data=values)
+        self.assertEqual(result.status_code,200)
+        self.assertIn('value="eth1"',result.data.decode("utf-8"))
+        self.assertEqual(paqet.listing(self.base),[])
+
+    def test_outbound_page_displays_paqet_as_managed(self):
+        paqet.create(self.base,self.values)
+        result=self.client.get("/admin/profiles",headers=self.header)
+        self.assertEqual(result.status_code,200)
+        self.assertIn("تنظیم Paqet",result.data.decode("utf-8"))
+
     def test_validation_prevents_remote_misconfiguration(self):
         for key,value in (("remote_port","65536"),("local_socks_port","80"),
                           ("connections","257"),("gateway_mac","bad-mac")):
