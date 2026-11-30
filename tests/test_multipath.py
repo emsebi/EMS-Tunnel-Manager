@@ -40,6 +40,9 @@ class MultiTunnelTests(unittest.TestCase):
         self.assertNotEqual(a["listen_port"], b["listen_port"])
         self.assertEqual(len(multipath.profiles(self.data)), 2)
         self.assertIn("PrivateKey", multipath.export_remote(self.data, "wg1"))
+        script = multipath.destination_script(self.data, "wg1")
+        self.assertIn("wg-quick@wgems1", script)
+        self.assertIn("chmod 600 /etc/wireguard/wgems1.conf", script)
         with self.assertRaises(ValueError):
             multipath.init_pair(self.data, name="Germany", host="198.51.100.30",
                   port=51820, local="10.222.3.1/30", remote="10.222.3.2")
@@ -56,6 +59,9 @@ class MultiTunnelTests(unittest.TestCase):
         response = client.get("/admin/tunnels/wg1/remote", headers=self.header)
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"PrivateKey", response.data)
+        resp = client.get("/admin/tunnels/wg1/setup-script", headers=self.header)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"wg-quick@wgems1", resp.data)
 
     def test_no_execution_if_stopped(self):
         with patch.object(multipath, "keypair", side_effect=self.fake_keypair):
