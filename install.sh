@@ -4,8 +4,27 @@ umask 077
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 mode="${1:-install}"
 case "$mode" in install|port|update) ;; *) echo "Usage: bash install.sh [install|port|update]" >&2; exit 2;; esac
-docker compose version >/dev/null || { echo 'Install Docker Engine and Compose v2 first.'; exit 1; }
-docker info >/dev/null || { echo 'Docker unavailable; use an authorized Docker account.'; exit 1; }
+as_root(){ if [[ $(id -u) == 0 ]]; then "$@"; else command -v sudo >/dev/null || { echo 'Run as root or install sudo.' >&2; exit 1; }; sudo "$@"; fi; }
+ensure_docker(){
+  if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1 || ! command -v git >/dev/null; then
+    command -v apt-get >/dev/null || { echo 'Automatic prerequisite installation supports Debian/Ubuntu; install Git, Docker and Compose v2 first.' >&2; exit 1; }
+    as_root apt-get update
+    if ! command -v git >/dev/null; then as_root apt-get install -y git; fi
+    if ! command -v docker >/dev/null; then as_root apt-get install -y docker.io; fi
+    if ! docker compose version >/dev/null 2>&1; then
+      for package in docker-compose-v2 docker-compose-plugin docker-compose; do
+        if apt-cache show "$package" 2>/dev/null | grep -Eq '^Version: (2:)?2\.'; then
+          as_root apt-get install -y "$package"
+          break
+        fi
+      done
+    fi
+  fi
+  docker compose version >/dev/null 2>&1 || { echo 'Compose v2 is required. Install it from the official Docker instructions and rerun.' >&2; exit 1; }
+  if ! docker info >/dev/null 2>&1 && command -v systemctl >/dev/null; then as_root systemctl enable --now docker || true; fi
+  docker info >/dev/null 2>&1 || { echo 'Docker unavailable; run with sudo or use an authorized Docker account.' >&2; exit 1; }
+}
+ensure_docker
 if [[ "$mode" == update ]]; then bash update.sh; exit; fi
 [[ -t 0 ]] || { echo 'Interactive terminal required.'; exit 1; }
 if [[ "$mode" == port && ! -f .env ]]; then echo 'Install or create .env first.'; exit 1; fi
@@ -59,6 +78,6 @@ fi
 rm -f "$backup"
 docker compose ps
 echo "Panel: $url/admin"
-echo 'Administrator username: admin; password configured at installation.'
+echo 'Use the administrator username and password configured during installation.'
 echo 'Change port: bash install.sh port'
 echo 'Reset password: docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password'
