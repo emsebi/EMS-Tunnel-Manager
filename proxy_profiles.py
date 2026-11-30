@@ -27,6 +27,7 @@ def database(data):
     file = base / "proxy-profiles.sqlite3"
     connection = sqlite3.connect(file, timeout=10)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
     try:
         os.chmod(file, 0o600)
     except OSError:
