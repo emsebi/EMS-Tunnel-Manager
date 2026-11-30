@@ -147,6 +147,36 @@ def export_remote(data, iface):
     return (root(data) / (iface + ".remote.conf")).read_text()
 
 
+
+def destination_script(data, iface):
+    """Produce a reviewable Ubuntu/Debian setup script for the destination server.
+
+    Contains a private key. Serve exclusively through authenticated admin HTTPS.
+    No remote SSH or arbitrary script execution is done by the panel.
+    """
+    meta = item(data, iface)
+    conf = export_remote(data, iface)
+    name = "wgems" + iface[2:]
+    target = "/etc/wireguard/" + name + ".conf"
+    marker = "EMS_WG_CONFIG_" + secrets.token_hex(8)
+    return (
+        "#!/bin/sh\nset -eu\n"
+        "# EMS Tunnel Manager destination bootstrap — Ubuntu/Debian\n"
+        "# CONTAINS PRIVATE KEY: keep this file secret, delete after installation.\n"
+        "[ \"$(id -u)\" -eq 0 ] || { echo 'Run as root' >&2; exit 1; }\n"
+        "command -v apt-get >/dev/null || { echo 'Requires apt-get (Debian/Ubuntu)' >&2; exit 1; }\n"
+        "apt-get update\napt-get install -y wireguard iproute2 iputils-ping iperf3\n"
+        "install -d -m 700 /etc/wireguard\n"
+        f"[ ! -e {target} ] || {{ echo 'Config already exists: {target}' >&2; exit 1; }}\n"
+        "umask 077\n"
+        f"cat > {target} <<'{marker}'\n{conf}{marker}\n"
+        f"chmod 600 {target}\n"
+        f"systemctl enable --now wg-quick@{name}\n"
+        "echo 'WireGuard service started. Verify firewall UDP port and remote handshake.'\n"
+        f"echo 'Tunnel name: {meta['name']}; peer IP: {meta['remote']}'\n"
+        f"echo 'For bandwidth test on authorized peer: iperf3 -s -B {meta['remote']}'\n"
+    )
+
 def local_conf(data, iface):
     item(data, iface)
     return root(data) / (iface + ".conf")
