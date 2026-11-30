@@ -17,7 +17,7 @@ Actual browser captures from a clean, isolated running container; no real router
 
 Independent network tunnel gateway for Linux / Docker, with optional MikroTik integration.
 
-**Status: 0.2.0 lab candidate — single-peer WireGuard web panel and original CLI; not production-certified.**
+**Status: experimental multi-WireGuard + RouterOS SNAT L3 gateway prototype; not production-certified or validated on RouterOS Container.**
 
 ## Docker web panel
 
@@ -89,3 +89,8 @@ See [deployment and routing guide](docs/TUNNEL_GATEWAY.md).
 ## First login / نخستین ورود
 
 For a manual Docker installation, open `/admin` and use the one-time setup code. With the interactive installer, log in using the administrator credentials entered during setup. Update from the original directory using `bash install.sh update`; the web update button checks only.
+
+
+## RouterOS-controlled multi-path L3 lab
+
+A single container now has a preliminary SNAT source-identity → independent Linux policy route → WireGuard tunnel dataplane. The destination setup scripts install a WG peer, forwarding and source NAT. The Admin multi-tunnel page supplies a **review-only RouterOS policy template**. No users are added in Docker. **This is not yet a demonstrated working RouterOS↔Container deployment**, and does not implement VLESS/VMess/BackPack gateway protocols. See [the precise constraints and lab acceptance steps](docs/MULTIPATH_WG_L3_LAB.md).
