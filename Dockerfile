@@ -1,8 +1,8 @@
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-flask wireguard-tools iproute2 iputils-ping iperf3 qrencode ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY tunnelctl.py diagnostics.py webapp.py /app/
+COPY tunnelctl.py diagnostics.py webapp.py multipath.py multipath_web.py /app/
 COPY static /app/static
 ENV PYTHONUNBUFFERED=1 EMS_DATA=/data
-EXPOSE 8080/tcp 51820/udp
+EXPOSE 8080/tcp 51820-51840/udp
 CMD ["python3","webapp.py"]
