@@ -380,8 +380,10 @@ if __name__ == "__main__":
     bootstrap_setup_code()
     if not (DATA / "private.key").exists():
         generate_keys(DATA)
-    if CONF.exists():
-        try:
+    # Bootstrap only known routing policies; a stopped tunnel stays fail-closed.
+    for iface, error in multipath_web.multipath.recover(DATA):
+        print(f"EMS route recovery failed for {iface}: {error}", flush=True)
+    if CONF.exists():\n        try:
             up()
         except (OSError, subprocess.SubprocessError):
             print("Saved tunnel did not start; inspect configuration locally")
