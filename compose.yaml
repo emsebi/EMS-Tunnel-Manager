@@ -13,6 +13,7 @@ services:
     ports:
       - "${EMS_BIND_IP:-0.0.0.0}:${EMS_WEB_PORT:-8096}:8080/tcp"
       - "${EMS_UDP_PORT:-51820}:51820/udp"
+      - "51821-51840:51821-51840/udp"
     volumes:
       - ems-tunnel-data:/data
 volumes:
