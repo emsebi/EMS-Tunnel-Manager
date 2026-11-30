@@ -63,7 +63,7 @@ min="1024" max="65535" required value="{{form.local_socks_port}}"></label>
 </select></label>
 <label>تعداد کانکشن<input name="connections" type="number" min="1" max="256"
 value="{{form.connections}}" required></label>
-<label>کلید KCP مشترک<input name="kcp_key" type="password" autocomplete="new-password"
+<label>کلید KCP مشترک<input name="kcp_key" type="password" autocomplete="new-password" value="{{form.kcp_key}}"
 placeholder="{{'خالی = حفظ کلید قبلی' if editing else 'خالی = تولید خودکار کلید'}}">
 </label>
 <label>Network Interface محلی<input name="interface_name" dir="ltr"
