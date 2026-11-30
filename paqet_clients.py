@@ -227,3 +227,69 @@ def detect_local_network():
     except (OSError,ValueError,subprocess.SubprocessError):
         pass
     return result
+
+
+def import_server_reference(reference):
+    """Extract a few documented Paqet SERVER-YAML scalars only.
+
+    Do not execute YAML or overwrite user-entered remote host with a private
+    network.ipv4.addr. This is a conservative import helper, not a YAML loader.
+    """
+    if not reference or len(reference) > MAX_REFERENCE:
+        raise ValueError("Paste a Paqet server YAML (up to 16 KB).")
+    result={}
+    stack=[]
+    for line in reference.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match=re.match(r"^(\s*)([a-z_]+):(?:\s*(.*))?$",line)
+        if not match:
+            continue
+        indent=len(match.group(1).expandtabs(2))
+        key=match.group(2)
+        value=(match.group(3) or "").strip()
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        path=tuple([node[1] for node in stack]+[key])
+        if not value:
+            stack.append((indent,key))
+            continue
+        if value.startswith('"'):
+            try:
+                value=json.loads(value)
+            except ValueError:
+                continue
+        elif value.startswith("'") and value.endswith("'"):
+            value=value[1:-1]
+        else:
+            value=value.split(" #",1)[0].strip()
+        value=str(value)
+        if path==("role",) and value.lower()!="server":
+            raise ValueError("Expected role: server; do not import a client config here.")
+        if path==("listen","addr"):
+            match_port=re.fullmatch(r"(?:\[[^\]]+\]|[^:]*):(\d{1,5})",value)
+            if match_port and 1 <= int(match_port.group(1)) <= 65535:
+                result["remote_port"]=match_port.group(1)
+        elif path==("network","ipv4","addr"):
+            pair=re.fullmatch(r"(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})",value)
+            if pair:
+                try:
+                    ip=ipaddress.IPv4Address(pair.group(1))
+                    if ip.is_global:
+                        result["remote_host"]=str(ip)
+                except ipaddress.AddressValueError:
+                    pass
+        elif path==("transport","kcp","key") and value:
+            result["kcp_key"]=value
+        elif path==("transport","kcp","mode") and value in MODE:
+            result["kcp_mode"]=value
+        elif path==("transport","conn"):
+            try:
+                n=int(value)
+                if 1 <= n <= 256:
+                    result["connections"]=str(n)
+            except ValueError:
+                pass
+    if not any(k in result for k in ("remote_port","kcp_key","remote_host")):
+        raise ValueError("No compatible Paqet server listen/port/KCP fields found.")
+    return result
