@@ -81,7 +81,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <textarea name="raw" placeholder="vless://...  |  vmess://...  |  {...}">{{form.raw}}</textarea></label>
 <div class="note">برای VLESS/VMess لینک را وارد کن؛ در ثبت، اطلاعات عمومی آن خوانده می‌شود. کلیدها و جزئیات کامل لینک داخل فضای ذخیره‌سازی محلی حفظ می‌شوند. اجرای موتور در مرحله بعد فعال می‌شود.</div>
 <div class="fields">
-<label>نام پروفایل<input name="name" required maxlength="64" value="{{form.name}}" placeholder="Germany-01"></label>
+<label>نام پروفایل (برای لینک، اختیاری)<input name="name" maxlength="64" value="{{form.name}}" placeholder="Germany-01"></label>
 <label>هسته<select name="engine">{% for val in engines_list %}<option value="{{val}}" {% if form.engine==val %}selected{% endif %}>{{val}}</option>{% endfor %}</select></label>
 <label>پروتکل<select name="protocol">{% for val in protocols %}<option value="{{val}}" {% if form.protocol==val %}selected{% endif %}>{{val|upper}}</option>{% endfor %}</select></label>
 <label>امنیت / Encryption<select name="security">{% for val in securities %}<option value="{{val}}" {% if form.security==val %}selected{% endif %}>{{val}}</option>{% endfor %}</select></label>
@@ -132,8 +132,8 @@ def register(app, main):
             for key in ("engine","protocol","transport","security","address","port","sni"):
                 if parsed.get(key) not in (None, ""):
                     vals[key] = parsed[key]
-            if not vals["name"] and parsed.get("remark"):
-                vals["name"] = parsed["remark"][:64]
+            if not vals["name"]:
+                vals["name"] = (parsed.get("remark") or parsed.get("address") or "Imported profile")[:64]
         return vals
 
     def show(notice="", editing=None, values=None, status=200):
