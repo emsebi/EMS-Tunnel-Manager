@@ -108,7 +108,7 @@ def init_pair(data, *, name, host, port, local, remote):
             "[Interface]\n"
             f"Address = {b}/{a.network.prefixlen}\n"
             f"ListenPort = {port}\n"
-            f"PrivateKey = {remote_private}\nTable = off\n\n"
+            f"PrivateKey = {remote_private}\n\n"
             "[Peer]\n"
             f"PublicKey = {local_public}\n"
             f"AllowedIPs = {a.ip}/32, {source_id}/32\n"
@@ -119,7 +119,7 @@ def init_pair(data, *, name, host, port, local, remote):
                 "remote": str(b), "endpoint": host, "remote_port": port,
                 "listen_port": local_listen, "created": int(time.time()),
                 "source_identity": source_id, "egress_mode": "full-ip",
-                "remote_ready": False}
+                "remote_ready": False, "desired_up": False}
         outputs = {path / f"{iface}.conf": local_text,
                    path / f"{iface}.remote.conf": remote_text,
                    path / f"{iface}.json": json.dumps(meta, indent=2)}
@@ -194,6 +194,33 @@ def is_up(iface):
         return False
 
 
+
+def save_desired(data, iface, desired):
+    path = root(data) / (iface + ".json")
+    meta = item(data, iface)
+    meta["desired_up"] = bool(desired)
+    tmp = path.with_suffix(".json.new")
+    fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w") as stream:
+        json.dump(meta, stream, indent=2)
+    tmp.replace(path)
+
+
+def recover(data):
+    """Boot restoration: install blocking tables first, then desired tunnels."""
+    failures = []
+    for profile in profiles(data):
+        iface = profile["interface"]
+        if profile.get("egress_mode") != "full-ip":
+            continue
+        try:
+            policyctl.ensure_fail_closed(iface)
+            if profile.get("desired_up"):
+                start(data, iface)
+        except (OSError, ValueError, subprocess.SubprocessError) as err:
+            failures.append((iface, str(err)))
+    return failures
+
 def start(data, iface):
     conf = local_conf(data, iface)
     if is_up(iface):
@@ -205,12 +232,14 @@ def start(data, iface):
     except (OSError, subprocess.SubprocessError):
         invoke("wg-quick", "down", str(conf), timeout=20)
         raise
+    save_desired(data, iface, True)
     return "Started; source-identity routing enabled, waiting for handshake"
 
 
 def stop(data, iface):
     conf = local_conf(data, iface)
     policyctl.deactivate(iface)
+    save_desired(data, iface, False)
     if not is_up(iface):
         return "Already stopped; source traffic blocked"
     invoke("wg-quick", "down", str(conf), timeout=20)
