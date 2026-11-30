@@ -1,7 +1,7 @@
 services:
   ems-tunnel:
     build: .
-    image: ems-tunnel-manager:0.2.0-lab
+    image: ems-tunnel-manager:0.3.0-lab
     container_name: ems-tunnel-manager
     restart: unless-stopped
     cap_add:
