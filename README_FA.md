@@ -33,10 +33,10 @@
 ```bash
 git clone https://github.com/emsebi/EMS-Tunnel-Manager.git
 cd EMS-Tunnel-Manager
-sh install.sh
+bash install.sh
 ```
 
-پورت پیش‌فرض 8096 است. هنگام نصب تازه، صفحه /admin رمز دلخواه مدیر را همراه کد راه‌اندازی یک‌بارمصرف دریافت می‌کند. دستور دریافت کد: `docker exec ems-tunnel-manager cat /data/setup-code` و دستور ریست رمز: `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password`. ورود با نام کاربری `admin` است. پنل را فقط روی شبکه مدیریت مجاز یا پشت HTTPS معتبر قرار دهید.
+پورت پیش‌فرض 8096 است. اسکریپت نصب پورت آزاد، URL عمومی، نام کاربری و رمز مدیر را می‌پرسد. برای تغییر پورت از `bash install.sh port` و برای تغییر اطلاعات مدیر از صفحه تنظیمات مدیر یا `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password` استفاده کنید. در نصب دستی Docker، راه‌اندازی مرورگر با کد یک‌بارمصرف همچنان در دسترس است. شبکه مدیریت مجاز یا HTTPS معتبر توصیه می‌شود.
 
 صفحه اصلی برای کاربر و /admin برای مدیر است. برای نصب PWA و حفاظت از رمز مدیر از HTTPS معتبر و شبکه مجاز استفاده کنید.
 
@@ -56,7 +56,7 @@ sh install.sh
 
 ## First login / نخستین ورود
 
-New installs: open `http://VM_LAN_IP:8096/admin`; enter the one-time code printed by `docker exec ems-tunnel-manager cat /data/setup-code`, then choose an admin password. Existing installations: use `docker exec -it ems-tunnel-manager python3 /app/webapp.py reset-password` if the password is unknown. On Linux Docker hosts, `sh update.sh` upgrades without removing the persistent volume. **Web update button checks only; it does not install updates.** See [Access and recovery](docs/ACCESS_RECOVERY.md).
+For a manual Docker installation, open `/admin` and use the one-time setup code. With the interactive installer, log in using the administrator credentials entered during setup. Update from the original directory using `bash install.sh update`; the web update button checks only.
 
 
 ## پنل چندتانلی
