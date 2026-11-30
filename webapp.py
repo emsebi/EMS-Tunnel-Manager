@@ -383,7 +383,8 @@ if __name__ == "__main__":
     # Bootstrap only known routing policies; a stopped tunnel stays fail-closed.
     for iface, error in multipath_web.multipath.recover(DATA):
         print(f"EMS route recovery failed for {iface}: {error}", flush=True)
-    if CONF.exists():\n        try:
+    if CONF.exists():
+        try:
             up()
         except (OSError, subprocess.SubprocessError):
             print("Saved tunnel did not start; inspect configuration locally")
