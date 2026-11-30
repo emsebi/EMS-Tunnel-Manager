@@ -44,7 +44,7 @@ def ensure_fail_closed(iface):
     address = identity(slot)
     # Unreachable default forbids an implicit fallback into the host main table.
     command("ip", "-4", "route", "replace", "unreachable", "default",
-            "table", str(table))
+            "table", str(table), "metric", "427")
     if not rule_exists(address, table, priority):
         command("ip", "-4", "rule", "add", "from", str(address) + "/32",
                 "table", str(table), "priority", str(priority))
@@ -54,13 +54,18 @@ def ensure_fail_closed(iface):
 def activate(iface):
     info = ensure_fail_closed(iface)
     command("ip", "-4", "route", "replace", "default", "dev", iface,
-            "table", str(info["table"]))
+            "table", str(info["table"]), "metric", "10")
     return info
 
 
 def deactivate(iface):
     """Never allow traffic to fall back to the normal WAN default route."""
     info = ensure_fail_closed(iface)
+    try:
+        command("ip", "-4", "route", "del", "default", "dev", iface,
+                "table", str(info["table"]), "metric", "10")
+    except subprocess.CalledProcessError:
+        pass  # The interface may already be gone. Unreachable route remains.
     return info
 
 
