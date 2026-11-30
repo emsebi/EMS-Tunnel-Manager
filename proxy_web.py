@@ -51,7 +51,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <nav class="nav"><a class="active" href="/admin/profiles">پروفایل‌ها</a>
 <a href="/admin/profiles#add">ایجاد پروفایل</a><a href="/admin/inputs">ورودی‌ها و مسیرها</a>
 <a href="/admin/profiles#diagnostics">تست لینک</a>
-<a href="/admin/wg-inbounds">ورودی WireGuard از MikroTik</a></nav>
+<a href="/admin/wg-inbounds">ورودی WireGuard از MikroTik</a><a href="/admin/paqet">خروجی Paqet</a></nav>
 <h1>مدیریت تانل‌ها و خروجی‌ها</h1>
 <p class="muted">تمام تصمیم‌های کاربر و Address List در MikroTik می‌ماند؛ اینجا فقط پروفایل موتورهای تانل را ثبت می‌کنیم.</p>
 <div class="grid">
@@ -68,10 +68,11 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <td dir="ltr">{{p.address}}:{{p.port}}</td>
 <td>{{p.output_label}}<div class="sub">{{p.ingress_label}}</div></td>
 <td><span class="pill">ثبت‌شده · تست نشده</span></td>
-<td><div class="actions"><a class="button secondary" href="/admin/profiles/{{p.id}}/edit">ویرایش</a>
+<td><div class="actions">{% if p.engine=="paqet" %}<a class="button secondary" href="/admin/paqet">تنظیم Paqet</a>
+{% else %}<a class="button secondary" href="/admin/profiles/{{p.id}}/edit">ویرایش</a>
 <form method="post" action="/admin/profiles/{{p.id}}/delete" onsubmit="return confirm('حذف این پروفایل؟')">
 <input type="hidden" name="csrf" value="{{csrf}}">
-<button class="danger" type="submit">حذف</button></form><button type="button" class="secondary" disabled title="تا اتصال موتور واقعی">تست لینک (بعداً)</button></div></td></tr>
+<button class="danger" type="submit">حذف</button></form>{% endif %}<button type="button" class="secondary" disabled title="تا اتصال موتور واقعی">تست لینک (بعداً)</button></div></td></tr>
 {% endfor %}
 </tbody></table></div>{% if not items %}<p class="muted">هنوز پروفایلی ثبت نشده است. از فرم کناری اولین لینک را وارد کن.</p>{% endif %}
 </section>
@@ -182,6 +183,8 @@ def register(app, main):
         if denied is not None: return denied
         try:
             previous=store.detail(main.DATA, profile_id)
+            if previous["engine"]=="paqet":
+                return redirect("/admin/paqet", code=302)
         except LookupError:
             abort(404)
         if request.method=="GET":
@@ -200,5 +203,10 @@ def register(app, main):
         denied=authorized()
         if denied is not None: return denied
         checked()
+        try:
+            if store.detail(main.DATA, profile_id)["engine"]=="paqet":
+                return redirect("/admin/paqet", code=302)
+        except LookupError:
+            abort(404)
         store.delete(main.DATA, profile_id)
         return redirect("/admin/profiles", code=303)
