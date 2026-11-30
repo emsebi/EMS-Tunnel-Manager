@@ -30,7 +30,7 @@ BOOTSTRAP_FILE = DATA / "setup-code"
 # No shared/default login password: first-run setup requires a one-time console code.
 PASSWORD_FILE = DATA / "admin-password.hash"
 PUBLIC_URL = os.environ.get("EMS_PUBLIC_URL", "http://localhost:8096")
-APP_VERSION = "0.2.0-lab"
+APP_VERSION = "0.3.0-lab"
 RELEASES_URL = "https://api.github.com/repos/emsebi/EMS-Tunnel-Manager/releases/latest"
 CSRF = secrets.token_urlsafe(32)
 LOCK = threading.Lock()
