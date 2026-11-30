@@ -94,8 +94,8 @@ def setup_page(message=""):
 <form method="post" action="/admin/setup">
 <input type="hidden" name="csrf" value="{{csrf}}">
 <label>One-time setup code<input type="text" name="code" required autocomplete="off"></label>
-<label>New password (12+ characters)<input type="password" name="new" minlength="12" maxlength="128" required></label>
-<label>Confirm password<input type="password" name="confirm" minlength="12" maxlength="128" required></label>
+<label>New password (6+ characters)<input type="password" name="new" minlength="6" maxlength="128" required></label>
+<label>Confirm password<input type="password" name="confirm" minlength="6" maxlength="128" required></label>
 <button type="submit">Set admin password / ایجاد رمز</button>
 </form></section></main></body></html>""",csrf=CSRF,message=message)
 
@@ -113,8 +113,8 @@ def admin_setup():
         time.sleep(0.5)
         return setup_page("Invalid setup code / کد راه‌اندازی اشتباه است"), 403
     new = request.form.get("new", "")
-    if not (12 <= len(new) <= 128) or new != request.form.get("confirm"):
-        return setup_page("Password must be 12-128 characters and match confirmation"), 400
+    if not (6 <= len(new) <= 128) or new != request.form.get("confirm"):
+        return setup_page("Password must be 6-128 characters and match confirmation"), 400
     with LOCK:
         if PASSWORD_FILE.exists():
             abort(403)
@@ -141,9 +141,9 @@ def reset_password_cli():
     """Rotate the persistent web admin password with no current-password requirement."""
     os.umask(0o077)
     DATA.mkdir(parents=True, exist_ok=True)
-    one = getpass.getpass("New EMS admin password (12-128 characters): ")
+    one = getpass.getpass("New EMS admin password (6-128 characters): ")
     two = getpass.getpass("Repeat password: ")
-    if one != two or not (12 <= len(one) <= 128) :
+    if one != two or not (6 <= len(one) <= 128) :
         raise SystemExit("Password mismatch or invalid new password")
     save_admin_password(one)
     BOOTSTRAP_FILE.unlink(missing_ok=True)
@@ -234,7 +234,7 @@ def qr():
     return Response(result.stdout, mimetype="image/png")
 
 def password_page(message=""):
-    return render_template_string("""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/style.css"></head><body><main><section class="panel"><h1>Change admin password / تغییر رمز مدیر</h1><p>{{message}}</p><form method="post" action="/admin"><input type="hidden" name="csrf" value="{{csrf}}"><label>Current password<input type="password" name="current" required></label><label>New password<input type="password" name="new" minlength="12" required></label><label>Confirm password<input type="password" name="confirm" minlength="12" required></label><button name="action" value="password">Save / ذخیره</button></form></section></main></body></html>""",message=message,csrf=CSRF)
+    return render_template_string("""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/static/style.css"></head><body><main><section class="panel"><h1>Change admin password / تغییر رمز مدیر</h1><p>{{message}}</p><form method="post" action="/admin"><input type="hidden" name="csrf" value="{{csrf}}"><label>Current password<input type="password" name="current" required></label><label>New password<input type="password" name="new" minlength="6" required></label><label>Confirm password<input type="password" name="confirm" minlength="6" required></label><button name="action" value="password">Save / ذخیره</button></form></section></main></body></html>""",message=message,csrf=CSRF)
 
 @app.post("/admin/check-update")
 def admin_check_update():
@@ -270,8 +270,8 @@ def admin():
     with LOCK:
         if request.form.get("action") == "password":
             new = request.form.get("new","")
-            if not password_matches(request.form.get("current","")) or len(new)<12 or len(new)>128 or new!=request.form.get("confirm"):
-                return password_page("Use a different password (12–128 characters), enter current password and confirm."), 400
+            if not password_matches(request.form.get("current","")) or len(new)<6 or len(new)>128 or new!=request.form.get("confirm"):
+                return password_page("Use a different password (6–128 characters), enter current password and confirm."), 400
             save_admin_password(new)
             return challenge()
         if needs_password_change():
