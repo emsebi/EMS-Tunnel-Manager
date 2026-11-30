@@ -15,7 +15,7 @@ import time
 from urllib.parse import urlsplit, parse_qs, unquote
 
 PROTOCOLS = ("vless", "vmess", "trojan", "ss", "socks", "http", "custom")
-ENGINES = ("xray", "sing-box", "backhaul", "backpack", "custom")
+ENGINES = ("xray", "sing-box", "paqet", "backhaul", "backpack", "custom")
 TRANSPORTS = ("tcp", "ws", "grpc", "xhttp", "httpupgrade", "h2", "kcp", "quic", "other")
 SECURITIES = ("none", "tls", "reality", "other")
 MAX_RAW = 12000
