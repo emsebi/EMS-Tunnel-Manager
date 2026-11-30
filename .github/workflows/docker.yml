@@ -24,7 +24,7 @@ jobs:
           test -n "$CSRF"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18096/admin/setup --data-urlencode "csrf=$CSRF" --data-urlencode "code=$CODE" --data-urlencode "new=ci-only-password-test-123" --data-urlencode "confirm=ci-only-password-test-123")" = 303
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18096/admin)" = 401
-          curl -fsS -u admin:ci-only-password-test-123 http://127.0.0.1:18096/admin | grep 'Local public key'
+          curl -fsSL -u admin:ci-only-password-test-123 http://127.0.0.1:18096/admin | grep 'Multiple Tunnels'
           docker exec ems-smoke python3 /app/webapp.py status | grep '"password_file": true'
       - run: docker save ems-tunnel-manager:0.2.0-lab | gzip > ems-tunnel-manager-0.2.0-lab-amd64.tar.gz
       - uses: actions/upload-artifact@v4
