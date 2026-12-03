@@ -1,0 +1,90 @@
+name: Deploy EMS Tunnel Manager to existing lab VM
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/deploy-existing-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ems-tunnel-existing-lab
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'emsebi/EMS-Tunnel-Manager' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64, ems-ipam-lab]
+    timeout-minutes: 25
+    env:
+      TARGET_REV: 5d1e3f4dadae2009c329b28851e2487be8af7557
+    steps:
+      - name: Verify existing installation, build, back up, deploy and check HTTP
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          name=ems-tunnel-manager
+          cid="$(docker inspect --format '{{.Id}}' "$name")"
+          path="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$cid")"
+          export COMPOSE_PROJECT_NAME="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$cid")"
+          test -n "$path" && test -n "$COMPOSE_PROJECT_NAME"
+          test "$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$cid")" = ems-tunnel
+          test "$(docker inspect --format '{{.State.Running}}' "$cid")" = true
+          cd -- "$path"
+          git_safe() { git -c "safe.directory=$PWD" "$@"; }
+          case "$(git_safe remote get-url origin)" in
+            https://github.com/emsebi/EMS-Tunnel-Manager|https://github.com/emsebi/EMS-Tunnel-Manager.git|git@github.com:emsebi/EMS-Tunnel-Manager.git) ;;
+            *) echo 'Wrong repository; refusing deployment'; exit 1;;
+          esac
+          test "$(git_safe branch --show-current)" = main
+          test -z "$(git_safe status --porcelain)"
+          test "$(docker compose ps -q ems-tunnel)" = "$cid"
+          data_source="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$cid")"
+          test -n "$data_source"
+          old="$(git_safe rev-parse HEAD)"
+          old_image="$(docker inspect --format '{{.Image}}' "$cid")"
+          image="$(docker inspect --format '{{.Config.Image}}' "$cid")"
+          test "$(docker compose config --images)" = "$image"
+          git_safe fetch origin main
+          git_safe merge-base --is-ancestor "$TARGET_REV" origin/main
+          git_safe merge-base --is-ancestor "$old" "$TARGET_REV"
+          rollback_tag="ems-tunnel-manager:rollback-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker tag "$old_image" "$rollback_tag"
+          backup="$HOME/.ems-tunnel-backups/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$backup"
+          chmod 700 "$backup"
+          stopped=0
+          changed=0
+          rollback() {
+            rc=$?
+            if [ "$rc" -ne 0 ] && [ "$changed" -eq 1 ]; then
+              echo 'Deployment failed; restoring previous source and image.'
+              set +e
+              git_safe reset --keep "$old"
+              docker tag "$rollback_tag" "$image"
+              if [ "$stopped" -eq 1 ]; then
+                docker compose up -d --no-deps --no-build ems-tunnel
+              fi
+              echo 'Backup retained; data is never automatically overwritten.'
+            fi
+            exit "$rc"
+          }
+          trap rollback EXIT
+          changed=1
+          git_safe merge --ff-only "$TARGET_REV"
+          test "$(docker compose config --images)" = "$image"
+          docker compose build ems-tunnel
+          stopped=1
+          docker compose stop ems-tunnel
+          docker run --rm --network none --volumes-from "$cid":ro -v "$backup:/backup" --entrypoint /bin/sh "$old_image" -c 'umask 077; tar -czf /backup/data.tar.gz -C /data .; test -s /backup/data.tar.gz'
+          docker compose up -d --no-deps --no-build ems-tunnel
+          test "$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$name")" = "$data_source"
+          healthy=0
+          for i in $(seq 1 30); do
+            if docker exec "$name" python3 -c 'import urllib.request; r=urllib.request.urlopen("http://127.0.0.1:8080/healthz", timeout=3); assert r.status == 200' >/dev/null 2>&1; then healthy=1; break; fi
+            sleep 2
+          done
+          test "$healthy" = 1
+          docker exec "$name" python3 /app/webapp.py status
+          echo "Deployed source: $(git_safe rev-parse HEAD)"
+          echo 'HTTP health: OK; original data mount preserved; backup and rollback image retained.'
+          trap - EXIT
