@@ -170,3 +170,14 @@ def routing_preview(data,id):
             "outbound":outbound,
             "active":False,
             "notice":"Saved draft. Engine ingress/routing is NOT running."}
+
+
+def bind_output(data, inbound_id, profile_id):
+    """Assign a WireGuard inbound to one logical proxy outbound."""
+    if profile_id is not None:
+        proxy_profiles.detail(data,int(profile_id))
+    with database(data) as db:
+        result=db.execute("UPDATE wg_inbounds SET outbound_profile_id=?,updated=? WHERE id=?",
+              (profile_id,int(time.time()),int(inbound_id)))
+        if result.rowcount!=1:
+            raise LookupError("WireGuard inbound not found")
