@@ -213,12 +213,14 @@ def start(data, profile_ids):
         _LOG=log_file
         _CONFIG=candidate
         _LAST="running"
+        (Path(data)/"xray-desired.json").write_text(json.dumps({"profile_ids":ids,"enabled":True}))
+        (Path(data)/"xray-desired.json").chmod(0o600)
         return {"pid":process.pid,"listeners":[{"profile":p["name"],
                        "id":p["id"],"socks_port":listener_port(p["id"])}
                        for p in profiles]}
 
 
-def stop():
+def stop(data=None):
     global _PROCESS,_LOG,_CONFIG,_LAST
     with _LOCK:
         proc=_PROCESS
@@ -234,6 +236,10 @@ def stop():
         _PROCESS=None
         _LOG=None
         _LAST="stopped"
+        if data is not None:
+            desired=Path(data)/"xray-desired.json"
+            desired.write_text(json.dumps({"profile_ids":[],"enabled":False}))
+            desired.chmod(0o600)
         # Do not delete active config file: used for inspection after restart.
         return {"running":False}
 
@@ -277,3 +283,19 @@ def probe(data, profile_id):
     except ValueError:
         return {"success":False,"error":"Remote IP test returned an invalid response."}
     return {"success":True,"exit_ip":ip,"source":"Observed via SOCKS5 HTTPS ipify"}
+
+
+def recover(data):
+    """Restore only explicitly enabled profiles after planned image upgrade/restart."""
+    state=Path(data)/"xray-desired.json"
+    if not state.exists():
+        return "No enabled Xray session saved."
+    try:
+        saved=json.loads(state.read_text())
+        if not saved.get("enabled"):
+            return "Xray stopped by administrator."
+        ids=saved.get("profile_ids",[])
+        start(data,ids)
+        return "Saved Xray session restored."
+    except (ValueError,RuntimeError,LookupError,OSError,TypeError) as err:
+        return "Xray restore FAILED; fail-closed, no direct WAN fallback. " + redact(str(err))
