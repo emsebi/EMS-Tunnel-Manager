@@ -1,4 +1,5 @@
 """Admin Xray-runtime control using the existing EMS visual language/nav."""
+import topology_web
 from flask import abort, redirect, render_template_string, request
 import proxy_profiles
 import xray_runtime as core
@@ -11,12 +12,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="shell">
 <header><div><div class="logo">EMSebi · Tunnel Manager</div>
 <div class="sub">Xray Core · اجرای واقعی کانفیگ‌های ذخیره‌شده</div></div>
-<div class="sub">نمای فعلی حفظ شده · کنترل هسته جدا از پیش‌نویس‌ها</div></header>
-<nav class="nav"><a href="/admin/profiles">پروفایل‌ها</a>
-<a href="/admin/inputs">ورودی‌ها و مسیرها</a>
-<a href="/admin/wg-inbounds">ورودی WireGuard</a>
-<a href="/admin/paqet">Paqet</a>
-<a class="active" href="/admin/xray">اجرای Xray</a>
+<div class="sub">نمای فعلی حفظ شده · کنترل هسته جدا از پیش‌نوی""" + topology_web.NAV + """جرای Xray</a>
 </nav>
 <h1>تست عملی خروجی‌های Xray</h1>
 <p class="muted">پروفایل‌های VLESS / VMess / Reality با لینک کامل، یا خروجی Paqet-SOCKS محلی را انتخاب کن. پس از فعال‌کردن، برای هر پروفایل یک SOCKS5 فقط روی Loopback کانتینر ساخته می‌شود.</p>
