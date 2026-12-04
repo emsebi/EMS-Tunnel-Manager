@@ -26,6 +26,8 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18096/admin)" = 401
           curl -fsSL -u admin:ci-only-password-test-123 http://127.0.0.1:18096/admin | grep 'EMSebi'
           docker exec ems-smoke python3 /app/webapp.py status | grep '"password_file": true'
+          docker exec ems-smoke /usr/local/bin/xray version
+          docker exec ems-smoke python3 -c 'import tempfile, xray_runtime; from pathlib import Path; cfg={"log":{"loglevel":"warning"},"inbounds":[],"outbounds":[{"tag":"ems-block","protocol":"blackhole"}]}; xray_runtime.validate(cfg,Path(tempfile.mkdtemp())); print("Xray validation OK")'
       - run: docker save ems-tunnel-manager:0.3.0-lab | gzip > ems-tunnel-manager-0.3.0-lab-amd64.tar.gz
       - uses: actions/upload-artifact@v4
         with:
