@@ -134,3 +134,14 @@ def detail(data, route_id):
 def delete(data, route_id):
     with database(data) as db:
         return db.execute("DELETE FROM ingress_routes WHERE id=?",(int(route_id),)).rowcount
+
+
+def bind_output(data, route_id, profile_id):
+    """Only change one saved mapping; leave input identity intact."""
+    if profile_id is not None:
+        proxy_profiles.detail(data,int(profile_id))
+    with database(data) as db:
+        result=db.execute("UPDATE ingress_routes SET profile_id=?,updated=? WHERE id=?",
+              (profile_id,int(time.time()),int(route_id)))
+        if result.rowcount!=1:
+            raise LookupError("Input identity not found")
