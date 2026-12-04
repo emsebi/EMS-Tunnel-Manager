@@ -23,7 +23,7 @@ permissions:
   contents: read
 jobs:
   routeros-image:
-    name: RouterOS OCI UI ${{ matrix.arch }}
+    name: RouterOS importable Docker archive UI ${{ matrix.arch }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -39,12 +39,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
-      - name: Build OCI candidate (architecture specific)
+      - name: Build RouterOS-compatible Docker archive candidate
         run: |
           docker buildx build --platform ${{ matrix.platform }} \
             --file Dockerfile.routeros \
             --tag ems-tunnel-manager:routeros-ui-${{ matrix.arch }} \
-            --output type=oci,dest=/tmp/ems-tunnel-routeros-${{ matrix.arch }}.tar .
+            --output type=docker,dest=/tmp/ems-tunnel-routeros-${{ matrix.arch }}.tar .
           ls -lh /tmp/ems-tunnel-routeros-${{ matrix.arch }}.tar
       - uses: actions/upload-artifact@v4
         with:
