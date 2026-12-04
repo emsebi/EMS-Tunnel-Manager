@@ -5,6 +5,7 @@ This UI records configs only; no WireGuard daemon/Xray engine starts here.
 import sqlite3
 import subprocess
 from urllib.parse import urlsplit
+import topology_web
 from flask import abort, redirect, render_template_string, request, Response
 
 import wg_inbounds as store
@@ -17,10 +18,7 @@ PAGE="""<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="shell">
 <header><div><div class="logo">EMSebi · Tunnel Manager</div>
 <div class="sub">ورودی‌های WireGuard از MikroTik → خروجی‌های Proxy</div></div>
-<div class="sub">ثبت و طراحی · اتصال واقعی در مرحله تست هسته</div></header>
-<nav class="nav"><a href="/admin/profiles">خروجی‌های VLESS / VMess</a>
-<a class="active" href="/admin/wg-inbounds">ورودی WireGuard</a>
-<a href="/admin/inputs">نشانه‌های دیگر ورودی</a><a href="/admin/paqet">خروجی Paqet</a></nav>
+<div class="sub">ثبت و طراحی · اتصال واقعی در مرحله تست """ + topology_web.NAV + """روجی Paqet</a></nav>
 <h1>ورودی‌های WireGuard</h1>
 <p class="muted">همان سناریوی تست‌شده x-ui: MikroTik با WireGuard به کانتینر وارد می‌شود؛
 هر ورودی به یک پروفایل خروجی مثل Germany یا Tunnel 1 وصل می‌شود.</p>
