@@ -28,6 +28,7 @@ import wg_inbounds_web
 import paqet_web
 import xray_web
 import xray_runtime
+import topology_web
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32768
@@ -305,7 +306,7 @@ def admin():
     if not admin_ok():
         return challenge()
     if request.method == "GET":
-        return redirect("/admin/profiles", code=302)
+        return redirect("/admin/topology", code=302)
     if not hmac.compare_digest(request.form.get("csrf", ""), CSRF):
         abort(403)
     with LOCK:
@@ -372,6 +373,7 @@ ingress_web.register(app, sys.modules[__name__])
 wg_inbounds_web.register(app, sys.modules[__name__])
 paqet_web.register(app, sys.modules[__name__])
 xray_web.register(app, sys.modules[__name__])
+topology_web.register(app, sys.modules[__name__])
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "reset-password":
