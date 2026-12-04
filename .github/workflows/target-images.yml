@@ -1,0 +1,66 @@
+name: Build isolated Linux and RouterOS container candidates
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - Dockerfile.routeros
+      - webapp.py
+      - proxy_profiles.py
+      - proxy_web.py
+      - wg_inbounds.py
+      - wg_inbounds_web.py
+      - paqet_clients.py
+      - paqet_web.py
+      - ingress_routes.py
+      - ingress_web.py
+      - multipath.py
+      - multipath_web.py
+      - policyctl.py
+      - .github/workflows/target-images.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  routeros-image:
+    name: RouterOS OCI UI ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+          - arch: arm64
+            platform: linux/arm64
+          - arch: armv7
+            platform: linux/arm/v7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build OCI candidate (architecture specific)
+        run: |
+          docker buildx build --platform ${{ matrix.platform }} \
+            --file Dockerfile.routeros \
+            --tag ems-tunnel-manager:routeros-ui-${{ matrix.arch }} \
+            --output type=oci,dest=/tmp/ems-tunnel-routeros-${{ matrix.arch }}.tar .
+          ls -lh /tmp/ems-tunnel-routeros-${{ matrix.arch }}.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ems-tunnel-routeros-ui-${{ matrix.arch }}
+          path: /tmp/ems-tunnel-routeros-${{ matrix.arch }}.tar
+          retention-days: 7
+  linux-image:
+    name: Linux Docker host smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build full Linux lab UI image
+        run: docker build -t ems-tunnel-manager:linux-ui-lab -f Dockerfile .
+      - name: Smoke test auth and startup
+        run: |
+          docker run -d --name ems-linux-target -p 127.0.0.1:18097:8080 ems-tunnel-manager:linux-ui-lab
+          trap 'docker logs ems-linux-target; docker rm -f ems-linux-target' EXIT
+          curl --retry 15 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:18097/healthz
+          curl -fsS http://127.0.0.1:18097/admin | grep 'First-time admin setup'
