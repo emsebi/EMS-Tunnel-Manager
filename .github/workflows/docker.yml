@@ -24,7 +24,7 @@ jobs:
           test -n "$CSRF"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18096/admin/setup --data-urlencode "csrf=$CSRF" --data-urlencode "code=$CODE" --data-urlencode "new=ci-only-password-test-123" --data-urlencode "confirm=ci-only-password-test-123")" = 303
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18096/admin)" = 401
-          curl -fsSL -u admin:ci-only-password-test-123 http://127.0.0.1:18096/admin | grep 'EMSebi'
+          curl -fsSL -u admin:ci-only-password-test-123 http://127.0.0.1:18096/admin | grep 'EMS Tunnel Manager'
           docker exec ems-smoke python3 /app/webapp.py status | grep '"password_file": true'
           docker exec ems-smoke /usr/local/bin/xray version
           docker exec ems-smoke python3 -c 'import tempfile, xray_runtime; from pathlib import Path; cfg={"log":{"loglevel":"warning"},"inbounds":[],"outbounds":[{"tag":"ems-block","protocol":"blackhole"}]}; xray_runtime.validate(cfg,Path(tempfile.mkdtemp())); print("Xray validation OK")'
