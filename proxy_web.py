@@ -2,6 +2,7 @@
 import html
 import json
 from urllib.parse import quote
+import topology_web
 from flask import abort, redirect, render_template_string, request
 import proxy_profiles as store
 import ingress_routes as ingress
@@ -47,11 +48,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="shell">
 <header><div><div class="logo">EMSebi · Tunnel Manager</div>
 <div class="sub">مدیریت پروفایل‌ها، هسته‌ها و مسیرها | Admin Panel</div></div>
-<div class="sub">نسخه نمای پنل · بدون اتصال به موتور تانل</div></header>
-<nav class="nav"><a class="active" href="/admin/profiles">پروفایل‌ها</a>
-<a href="/admin/profiles#add">ایجاد پروفایل</a><a href="/admin/inputs">ورودی‌ها و مسیرها</a>
-<a href="/admin/profiles#diagnostics">تست لینک</a>
-<a href="/admin/wg-inbounds">ورودی WireGuard از MikroTik</a><a href="/admin/paqet">خروجی Paqet</a></nav>
+<div class="sub">نسخه نمای پنل · بدون اتصال به موتور """ + topology_web.NAV + """روجی Paqet</a></nav>
 <h1>مدیریت تانل‌ها و خروجی‌ها</h1>
 <p class="muted">تمام تصمیم‌های کاربر و Address List در MikroTik می‌ماند؛ اینجا فقط پروفایل موتورهای تانل را ثبت می‌کنیم.</p>
 <div class="grid">
