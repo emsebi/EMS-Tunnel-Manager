@@ -1,3 +1,5 @@
+> **Deployment targets (2026-12-04):** Linux Docker and MikroTik RouterOS Container are separate build targets. [Roles, installation differences, limitations and acceptance](docs/DEPLOYMENT_TARGETS_AND_ROLES.md). Current images are **UI/configuration candidates**, not bundled Xray/sing-box/Paqet execution engines; do not claim actual traffic works without network tests.
+
 # EMSebi · EMS Tunnel Manager
 
 **English** | [فارسی — راهنمای نصب](README_FA.md)
