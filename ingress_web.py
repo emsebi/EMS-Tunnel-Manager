@@ -4,6 +4,7 @@ All actions persist configuration only; no routing rules or engine lifecycle
 changes occur. Real dataplane tests are a separate future milestone.
 """
 import sqlite3
+import topology_web
 from flask import abort, redirect, render_template_string, request
 import ingress_routes as routes
 import proxy_profiles as profiles
@@ -15,10 +16,7 @@ PAGE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="shell">
 <header><div><div class="logo">EMSebi · Tunnel Manager</div>
 <div class="sub">نگاشت ورودی به خروجی (Inbound → Outbound)</div></div>
-<div class="sub">مرحله طراحی و ثبت اطلاعات · هنوز اعمال Routing انجام نمی‌شود</div></header>
-<nav class="nav"><a href="/admin/profiles">پروفایل‌های خروجی</a>
-<a class="active" href="/admin/inputs">ورودی‌ها و مسیرها</a>
-<a href="/admin/inputs#add">ایجاد ورودی</a><a href="/admin/wg-inbounds">WireGuard ورودی</a></nav>
+<div class="sub">مرحله طراحی و ثبت اطلاعات · هنوز اعمال Routing انجام نمی""" + topology_web.NAV + """uard ورودی</a></nav>
 <h1>انتخاب خروجی برای هر ورودی</h1>
 <p class="muted">هر ورودی یک نشانه مشخص دارد. چند ورودی می‌توانند یک پروفایل خروجی مثل Tunnel 1 یا Germany را انتخاب کنند.</p>
 <div class="grid">
