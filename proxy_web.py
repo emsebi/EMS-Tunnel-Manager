@@ -18,6 +18,9 @@ border-bottom:1px solid #2a3851;padding-bottom:15px;flex-wrap:wrap}
 .nav{display:flex;flex-wrap:wrap;gap:8px;margin:17px 0}
 .nav a{padding:9px 13px;border:1px solid #33425b;border-radius:10px;background:#172236}
 .nav a.active{background:#234a78;border-color:#487bab}
+.ems-nav{display:flex;flex-wrap:wrap;gap:7px;background:#14253e;padding:12px 13px;border-radius:12px;margin:13px 0}
+.ems-nav a{display:inline-block;padding:9px 12px;border:1px solid #33425b;border-radius:9px;color:#dce9ff;text-decoration:none;font-size:13px}
+.ems-nav a:hover{background:#234a78}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi,.panel{background:#172337;border:1px solid #334158;border-radius:15px;padding:17px}
 .kpi b{display:block;font-size:23px;margin-top:8px}.kpi span{font-size:12px;color:#a8b7cb}
