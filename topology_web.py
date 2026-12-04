@@ -11,17 +11,7 @@ import proxy_profiles
 import xray_runtime
 import paqet_clients
 
-NAV = """<nav class="ems-nav" aria-label="منوی اصلی مدیریت">
-<a href="/admin/topology">داشبورد</a>
-<a href="/admin/inputs">ورودی‌ها</a>
-<a href="/admin/wg-inbounds">WireGuard</a>
-<a href="/admin/profiles">کانفیگ‌ها</a>
-<a href="/admin/paqet">Paqet</a>
-<a href="/admin/xray">خروجی‌ها</a>
-<a href="/admin/topology#destinations">مقصدها</a>
-<a href="/admin/topology#routes">مسیریابی</a>
-<a href="/admin/legacy">تنظیمات</a>
-</nav>"""
+from simple_web import NAV
 
 CSS = """
 <style>

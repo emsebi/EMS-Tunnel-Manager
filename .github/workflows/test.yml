@@ -11,5 +11,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install Flask
-      - run: python -m compileall -q tunnelctl.py webapp.py diagnostics.py multipath.py multipath_web.py proxy_profiles.py proxy_web.py ingress_routes.py ingress_web.py wg_inbounds.py wg_inbounds_web.py paqet_clients.py paqet_web.py xray_runtime.py xray_web.py topology_web.py
+      - run: python -m compileall -q tunnelctl.py webapp.py diagnostics.py multipath.py multipath_web.py proxy_profiles.py proxy_web.py ingress_routes.py ingress_web.py wg_inbounds.py wg_inbounds_web.py paqet_clients.py paqet_web.py xray_runtime.py xray_web.py topology_web.py simple_web.py connection_model.py transport_configs.py
       - run: python -m unittest discover -s tests -v

@@ -90,8 +90,9 @@ def make_outbound(profile):
         raise ValueError("Xray runtime requires complete VLESS/VMess share link, not just host fields.")
     scheme = raw.split("://",1)[0]
     parsed = proxy_profiles.parse_share(raw)
-    address = parsed["address"]
-    port = int(parsed["port"])
+    address = profile.get("address") or parsed["address"]
+    port = int(profile.get("port") or parsed["port"])
+    server_name = profile.get("sni") or parsed.get("sni") or parsed["address"]
     if not (1 <= port <= 65535):
         raise ValueError("Invalid foreign server port.")
     if scheme == "vless":
@@ -100,14 +101,16 @@ def make_outbound(profile):
             user_id = str(uuid.UUID(unquote(link.username or "")))
         except (ValueError, TypeError):
             raise ValueError("VLESS share link requires a UUID.")
-        o = opts(link)
+        raw_opts = opts(link)
+        def o(key, default=""):
+            return server_name if key == "sni" else raw_opts(key, default)
         user = {"id": user_id, "encryption": "none"}
         if o("flow"):
             user["flow"] = o("flow")
         outbound = {"tag": tag, "protocol": "vless", "settings": {
             "vnext": [{"address": address, "port": port, "users": [user]}]}}
         outbound["streamSettings"] = stream_for("vless",
-             parsed["transport"], parsed["security"], o, parsed["sni"] or address)
+             parsed["transport"], parsed["security"], o, server_name)
         return outbound
     # vmess:// base64 JSON
     encoded = raw[8:].split("#", 1)[0]
@@ -123,13 +126,13 @@ def make_outbound(profile):
         raise ValueError("VMess configuration: only plain/TLS currently supported.")
     network = str(obj.get("net") or "tcp").lower()
     def get(key,default=""):
-        return str(obj.get({"serviceName":"path"}.get(key,key)) or default)
+        return server_name if key == "sni" else str(obj.get({"serviceName":"path"}.get(key,key)) or default)
     outbound = {"tag": tag, "protocol": "vmess", "settings": {"vnext": [{
         "address": address, "port": port,
         "users": [{"id": user_id,"alterId":int(obj.get("aid") or 0),
                    "security": str(obj.get("scy") or "auto")}]}]}}
     outbound["streamSettings"] = stream_for("vmess",network,security,get,
-                                            get("sni",address))
+                                            server_name)
     return outbound
 
 
@@ -152,7 +155,8 @@ def build_config(profiles):
                       "outboundTag":f"ems-out-{pid}"})
     # Critical: NEVER fall back to direct WAN access when outbound dies.
     outbounds.append({"tag":"ems-block","protocol":"blackhole"})
-    # The unmatched default is blackhole. Each named inbound routes only to its output.
+    # Xray otherwise uses the first outbound for unmatched traffic.
+    rules.append({"type":"field","network":"tcp,udp","outboundTag":"ems-block"})
     return {"log":{"loglevel":"warning"}, "inbounds":inbounds,
             "outbounds":outbounds, "routing":{
                 "domainStrategy":"AsIs", "rules":rules,

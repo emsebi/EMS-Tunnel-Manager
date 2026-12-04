@@ -4,7 +4,7 @@ FROM debian:bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 EMS_DATA=/data EMS_TARGET=routeros
 RUN apt-get update && apt-get install -y --no-install-recommends     python3 python3-flask wireguard-tools iproute2 ca-certificates     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY tunnelctl.py diagnostics.py webapp.py multipath.py multipath_web.py policyctl.py     proxy_profiles.py proxy_web.py ingress_routes.py ingress_web.py     wg_inbounds.py wg_inbounds_web.py paqet_clients.py paqet_web.py xray_runtime.py xray_web.py topology_web.py /app/
+COPY tunnelctl.py diagnostics.py webapp.py multipath.py multipath_web.py policyctl.py     proxy_profiles.py proxy_web.py ingress_routes.py ingress_web.py     wg_inbounds.py wg_inbounds_web.py paqet_clients.py paqet_web.py xray_runtime.py xray_web.py topology_web.py simple_web.py connection_model.py transport_configs.py /app/
 COPY static /app/static
 VOLUME ["/data"]
 EXPOSE 8080/tcp
