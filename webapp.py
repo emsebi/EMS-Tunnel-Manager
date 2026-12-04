@@ -26,6 +26,8 @@ import proxy_web
 import ingress_web
 import wg_inbounds_web
 import paqet_web
+import xray_web
+import xray_runtime
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32768
@@ -369,6 +371,7 @@ proxy_web.register(app, sys.modules[__name__])
 ingress_web.register(app, sys.modules[__name__])
 wg_inbounds_web.register(app, sys.modules[__name__])
 paqet_web.register(app, sys.modules[__name__])
+xray_web.register(app, sys.modules[__name__])
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "reset-password":
@@ -396,4 +399,6 @@ if __name__ == "__main__":
             up()
         except (OSError, subprocess.SubprocessError):
             print("Saved tunnel did not start; inspect configuration locally")
+    print("EMS Xray recovery:", xray_runtime.recover(DATA), flush=True)
+    atexit.register(xray_runtime.stop)
     app.run(host="0.0.0.0", port=8080, threaded=True, debug=False)
