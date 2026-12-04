@@ -212,7 +212,7 @@ function connector(a,b,color){
  svg.appendChild(path);
 }
 function redraw(){
- svg.querySelectorAll('path').forEach(p=>p.remove());
+ svg.querySelectorAll(':scope > path').forEach(p=>p.remove());
  svg.setAttribute('width',board.clientWidth);svg.setAttribute('height',board.clientHeight);
  saved.forEach(row=>connector(lookup('input',row.key),
                          lookup('config',row.profile_id),'#527ec7'));
