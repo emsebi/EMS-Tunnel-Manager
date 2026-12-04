@@ -2,6 +2,7 @@
 import sqlite3
 import subprocess
 import re
+import topology_web
 from flask import abort, redirect, render_template_string, request, Response
 
 import paqet_clients as store
@@ -13,9 +14,7 @@ PAGE="""<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <div class="shell">
 <header><div><div class="logo">EMSebi · Tunnel Manager</div>
 <div class="sub">خروجی Paqet برای روترهای پشت NAT</div></div>
-<div class="sub">نسخه ثبت تنظیمات · اجرای واقعی هسته نیازمند تست</div></header>
-<nav class="nav"><a href="/admin/profiles">خروجی‌ها</a><a href="/admin/wg-inbounds">ورودی‌های WireGuard</a>
-<a href="/admin/inputs">نشانه‌های ورودی</a><a class="active" href="/admin/paqet">Paqet</a></nav>
+<div class="sub">نسخه ثبت تنظیمات · اجرای واقعی هسته نیازمند""" + topology_web.NAV + """qet">Paqet</a></nav>
 <h1>پروفایل‌های Paqet</h1>
 <p class="muted">از داخل کانتینر به سرور خارج متصل می‌شود و یک SOCKS5 محلی ارائه می‌دهد؛
 همین خروجی در لیست انتخابی WireGuard ورودی دیده می‌شود.</p>
