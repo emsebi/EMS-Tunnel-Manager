@@ -82,12 +82,6 @@ See [deployment and routing guide](docs/TUNNEL_GATEWAY.md).
 
 **Avoid installing unreviewed tunnel scripts on production routers or live networks.** Prototype needs end-to-end Linux and RouterOS device testing before a stable release.
 
-## Support & Donate
-
-- Iranian rial: [Reymit](https://reymit.ir/EMSebi)
-- Contact: [@EMSebi on Telegram](https://t.me/EMSebi)
-
-
 ## First login / نخستین ورود
 
 For a manual Docker installation, open `/admin` and use the one-time setup code. With the interactive installer, log in using the administrator credentials entered during setup. Update from the original directory using `bash install.sh update`; the web update button checks only.
@@ -96,3 +90,17 @@ For a manual Docker installation, open `/admin` and use the one-time setup code.
 ## RouterOS-controlled multi-path L3 lab
 
 A single container now has a preliminary SNAT source-identity → independent Linux policy route → WireGuard tunnel dataplane. The destination setup scripts install a WG peer, forwarding and source NAT. The Admin multi-tunnel page supplies a **review-only RouterOS policy template**. No users are added in Docker. **This is not yet a demonstrated working RouterOS↔Container deployment**, and does not implement VLESS/VMess/BackPack gateway protocols. See [the precise constraints and lab acceptance steps](docs/MULTIPATH_WG_L3_LAB.md).
+
+---
+
+### سازنده و حمایت مالی | Author & Support
+
+**Ebrahim Mamani / ابراهیم مامانی (EMSebi)** · [GitHub](https://github.com/emsebi) · [Telegram](https://t.me/EMSebi) · [★ Star](https://github.com/emsebi/EMS-Tunnel-Manager) · [Donate / حمایت مالی](https://reymit.ir/EMSebi)
+
+<details>
+<summary>Crypto donations / حمایت با ارز دیجیتال</summary>
+
+- BTC: `bc1qy5ktdduz7p23nds67u4tmpa3se4cetxsnurzr0`
+- USDT (TRC20): `TTtgCYCdWR8PxdacyWgaRPX6cj4raD2BxH`
+
+</details>
