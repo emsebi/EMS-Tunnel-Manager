@@ -50,12 +50,6 @@ bash install.sh
 
 **وضعیت:** نسخه آزمایشی روی Docker نصب و HTTP بررسی شده است؛ تست واقعی دو سمت تانل، Failover، انتخاب خودکار چند پروتکل و سازگاری RouterOS Container هنوز تأیید نشده‌اند.
 
-## حمایت مالی و ارتباط
-
-- [حمایت ریالی](https://reymit.ir/EMSebi)
-- [تلگرام @EMSebi](https://t.me/EMSebi)
-
-
 ## First login / نخستین ورود
 
 For a manual Docker installation, open `/admin` and use the one-time setup code. With the interactive installer, log in using the administrator credentials entered during setup. Update from the original directory using `bash install.sh update`; the web update button checks only.
@@ -103,3 +97,17 @@ For a manual Docker installation, open `/admin` and use the one-time setup code.
 ذخیره پروفایل، یک خروجی SOCKS5 با \`127.0.0.1:PORT\` و نام \`Paqet · NAME\` به فهرست خروجی‌ها اضافه می‌کند که برای WireGuard ورودی قابل انتخاب است. فایل YAML سمت کلاینت بعد از تکمیل NIC/IP/MAC قابل دریافت است. **بدون اجرای واقعی هسته Paqet، هیچ خروجی SOCKS5 فعالی ساخته نشده است**؛ ثبت اطلاعات مرحله پیش از آزمایش است.
 
 بر اساس سورس‌های [Paqet-Panel](https://github.com/behzadea12/Paqet-Panel) و [هسته MIT Paqet](https://github.com/hanselime/paqet)، پنل اول مجوز اختصاصی و نصب systemd دارد؛ EMS هیچ کد یا دارایی آن را کپی نمی‌کند. برای محدودیت‌های NAT، پورت‌ها، PCAP و Docker، [بررسی منبع و طرح پیاده‌سازی](docs/PAQET_SOURCE_AUDIT.md) را بخوانید.
+
+---
+
+### سازنده و حمایت مالی | Author & Support
+
+**Ebrahim Mamani / ابراهیم مامانی (EMSebi)** · [GitHub](https://github.com/emsebi) · [Telegram](https://t.me/EMSebi) · [★ Star](https://github.com/emsebi/EMS-Tunnel-Manager) · [Donate / حمایت مالی](https://reymit.ir/EMSebi)
+
+<details>
+<summary>Crypto donations / حمایت با ارز دیجیتال</summary>
+
+- BTC: `bc1qy5ktdduz7p23nds67u4tmpa3se4cetxsnurzr0`
+- USDT (TRC20): `TTtgCYCdWR8PxdacyWgaRPX6cj4raD2BxH`
+
+</details>
