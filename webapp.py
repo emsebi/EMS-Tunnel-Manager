@@ -226,8 +226,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <h3>Share user panel</h3><p>{{ public_url }}</p><img width="180" height="180" src="/qr" alt="QR code">
 </section>{% endif %}
 <footer><a href="/" data-fa="صفحه کاربر">User</a> · <a href="/admin">Admin</a> ·
-<a href="https://reymit.ir/EMSebi" data-fa="حمایت مالی">Donate</a> ·
-<a href="https://t.me/EMSebi">Telegram</a></footer></main><script src="/static/ui.js"></script></body></html>"""
+<small>EMSebi · Ebrahim Mamani · <a href="https://github.com/emsebi/EMS-Tunnel-Manager" target="_blank" rel="noopener noreferrer">★ GitHub</a> · <a href="https://t.me/EMSebi" target="_blank" rel="noopener noreferrer">Telegram</a> · <a href="https://reymit.ir/EMSebi" target="_blank" rel="noopener noreferrer">Donate / حمایت</a></small></footer></main><script src="/static/ui.js"></script></body></html>"""
 
 def page(admin=False, message=""):
     return render_template_string(PAGE, state=status(), admin=admin, message=message,
